@@ -625,7 +625,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         var dd = arc(pt.hop[0], pt.hop[1], hd);
         el('path', { d: dd, fill: 'none', stroke: NAVY, 'stroke-width': 0.3, 'stroke-linecap': 'round', 'stroke-opacity': 0.75 }, g);
         el('path', { d: dd, fill: 'none', stroke: bad ? '#ff5252' : '#fff36a', 'stroke-width': 0.14, 'stroke-dasharray': '0.18 0.12', 'stroke-linecap': 'round', 'class': 'route' }, g);
-        var lab = { jump: '+4', fly: '捷徑', takeoff: '起飛', bounce: '彈返' }[pt.kind];
+        var lab = { jump: '+4', fly: '捷徑', bounce: '彈返' }[pt.kind];
         if (lab) {
           var mid = [(pt.hop[0][0] + pt.hop[1][0]) / 2, (pt.hop[0][1] + pt.hop[1][1]) / 2];
           var dx = pt.hop[1][0] - pt.hop[0][0], dy = pt.hop[1][1] - pt.hop[0][1], L = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -686,7 +686,10 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     // route preview for each plane that can move (one per starting square)
     if (mov.length) {
       var seen = {}, pick = [];
-      mov.forEach(function (i) { var p = st.planes[cur][i], key = p === AC.HANGAR ? 'h' : p; if (!seen[key]) { seen[key] = 1; pick.push(i); } });
+      var tk = posPt(cur, 0, AC.TAKEOFF), dist = function (i) { var q = slotPt(cur, i); return Math.abs(q[0] - tk[0]) + Math.abs(q[1] - tk[1]); };
+      var hang = mov.filter(function (i) { return st.planes[cur][i] === AC.HANGAR; }).sort(function (x, y) { return dist(x) - dist(y); });
+      if (hang.length) { seen.h = 1; pick.push(hang[0]); } // preview take-off from the hangar plane nearest the take-off square
+      mov.forEach(function (i) { var p = st.planes[cur][i]; if (p !== AC.HANGAR && !seen[p]) { seen[p] = 1; pick.push(i); } });
       pick.forEach(function (i) { drawPreview(cur, i, pick.length <= 2); });
     }
     // every colour must show exactly 4 planes (3 while one is flying)
