@@ -60,15 +60,42 @@ button:active { transform: scale(.96); }
 button:disabled { opacity: .4; }
 .mov { animation: pulse .9s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
+.glow { animation: glow 1.4s ease-in-out infinite; }
+@keyframes glow { 50% { stroke-opacity: .35; } }
+.route { animation: march 1s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -.5; } }
+/* who is where: one chip per player */
+.status { display: flex; gap: 6px; flex-wrap: wrap; }
+.ps { display: flex; align-items: center; gap: 4px 7px; padding: 4px 9px; border-radius: 12px; background: #ffffff12; border: 2px solid transparent; font-size: 15px; line-height: 1.2; }
+.ps.cur { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
+.ps.out { opacity: .55; }
+.ps .sw { width: 16px; height: 16px; border-width: 2px; }
+.ps b { font-weight: 600; white-space: nowrap; }
+.ps .cnt { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ps .cnt em { font-style: normal; color: var(--ink); font-weight: 700; font-size: 15px; }
+.ps .bar { width: 44px; height: 7px; border-radius: 4px; background: #ffffff26; overflow: hidden; flex: none; }
+.ps .bar i { display: block; height: 100%; background: var(--c); border-radius: 4px; }
+@media (orientation: portrait) {
+  .panel { flex-wrap: wrap; row-gap: 6px; }
+  .panel .status { order: 9; flex-basis: 100%; }
+}
 @media (orientation: landscape) {
   #app { flex-direction: row; }
-  .panel { flex-direction: column; justify-content: center; width: 200px; padding: 14px 10px; text-align: center; }
+  .panel { flex-direction: column; justify-content: center; width: 210px; padding: 10px 8px; gap: 10px; text-align: center; }
   .panel .info { flex: none; align-items: center; width: 100%; }
   .turn { flex-direction: column; align-items: center; }
   .places { justify-content: center; }
-  .tools { flex-direction: column; width: 100%; }
-  .dice { width: 92px; height: 92px; }
+  .status { flex-direction: column; width: 100%; }
+  .ps { flex-wrap: wrap; justify-content: center; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
+  .tools button { min-width: 0; padding: 7px 4px; }
+  .tools button:last-child { grid-column: 1 / -1; }
+  .dice { width: 88px; height: 88px; }
   .dice i { width: 15px; height: 15px; }
+}
+@media (orientation: landscape) and (max-height: 760px) {
+  .dice { width: 72px; height: 72px; padding: 7px; } .dice i { width: 12px; height: 12px; }
+  .turn { font-size: 19px; } .ps { padding: 3px 7px; }
 }
 #toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9); background: #000c; color: #fff; padding: 14px 22px;
   border-radius: 18px; font-size: 22px; font-weight: 600; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s, transform .25s; z-index: 5; max-width: 80vw; }
@@ -104,11 +131,13 @@ dialog button.primary { background: #c8202a; color: #fff; border-color: #c8202a;
   <div class="panel" id="panelB">
     <div class="dice f6" id="diceB"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="info"><div class="turn" id="turnB"></div><div class="msg" id="msgB"></div></div>
+    <div class="status" id="statusB"></div>
   </div>
   <div id="stage"><svg id="board" role="application" aria-label="飛行棋 board" xmlns="http://www.w3.org/2000/svg" viewBox="-0.25 -0.25 15.5 15.5" preserveAspectRatio="xMidYMid meet"></svg></div>
   <div class="panel" id="panelA">
     <div class="dice f6" id="diceA"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="info"><div class="turn" id="turnA"></div><div class="msg" id="msgA"></div><div class="places" id="places"></div></div>
+    <div class="info"><div class="turn" id="turnA"></div><div class="msg" id="msgA"></div><div class="places" id="places" hidden></div></div>
+    <div class="status" id="statusA"></div>
     <div class="tools">
       <button id="undo">↶ 復原<small>Undo</small></button>
       <button id="flip">⟲ 轉向<small>Flip</small></button>
@@ -392,9 +421,34 @@ var AC_LINES = (function () {
     intro: ['飛行棋玩法。輪流擲骰。擲到雙數，可以將一架飛機由機場推去起飛點；擲到六點仲可以再擲多次，但連續三次六點就要罰返機場。踩中自己顏色嘅格，可以向前跳四格。踩中自己顏色嘅虛線格，就飛過對面，再跳四格。停喺敵機嗰格，就將佢撞返機場。同色飛機可以疊埋，單機撞敵方疊機，會自己彈返機場。最後要擲啱點數先入到終點，多咗就反彈。四架飛機最快全部返到終點就贏。',
       'How to play aeroplane chess. Take turns to roll the dice. An even roll moves a plane from the hangar to the take-off square. A six rolls again, but three sixes in a row sends a plane back to the hangar. Land on your own colour and jump four squares. Land on your dashed shortcut and fly across, then jump four. Land on an opponent and send it back to its hangar. Your own planes can stack. A single plane that hits an opponent stack bounces back home. You need the exact roll to finish; extra steps bounce back. First to bring all four planes home wins.']
   };
+  var MORE = {
+    tapDice: ['撳骰仔擲骰', 'Tap the dice to roll'],
+    evenHint: ['擲到雙數就可以起飛', 'Roll an even number to take off'],
+    sixHint: ['擲到六點就可以起飛', 'Roll a six to take off'],
+    pickRoute: ['白色虛線就係飛機會行嘅路線。撳飛機，或者撳佢會到嘅位置', 'The white dotted line shows where it goes. Tap the plane, or the spot where it lands.'],
+    choose2: ['有幾架飛機可以行，揀一架', 'More than one plane can move. Pick one.'],
+    canTakeoff: ['可以派新飛機起飛，或者行跑道上面嘅飛機', 'Take off a new plane, or move one on the track.'],
+    autoMove: ['得一架可以行，自動幫你行', 'Only one plane can move, so it goes by itself'],
+    stack: ['同自己飛機疊埋', 'Stacked with your own plane'],
+    homeLane: ['入咗自己顏色嘅直路', 'Into your home lane'],
+    need1: ['仲差一步到終點', 'One step from home'], need2: ['仲差兩步到終點', 'Two steps from home'], need3: ['仲差三步到終點', 'Three steps from home'],
+    need4: ['仲差四步到終點', 'Four steps from home'], need5: ['仲差五步到終點', 'Five steps from home'], need6: ['仲差六步到終點', 'Six steps from home'],
+    exactHint: ['要擲啱啱好嘅點數先入到終點', 'You need the exact number to get home'],
+    twoSixes: ['已經連續兩次六點，第三次就要罰', 'Two sixes in a row. A third one is a penalty.'],
+    lastPlane: ['剩返最後一架飛機，加油！', 'Last plane to go, keep going!'],
+    undone: ['已經復原上一步', 'Last move undone'],
+    newGame: ['新一局開始，祝大家玩得開心！', 'New game. Have fun!'],
+    voiceOn: ['語音導航開咗', 'Voice guide on'],
+    flip: ['棋盤轉咗方向', 'Board turned round'],
+    playAgain: ['多謝大家！想再玩就撳再玩一局', 'Thanks for playing! Tap Play again for another round.'],
+    niceKnock: ['好嘢！', 'Nice one!'],
+    danger: ['小心，後面有敵機追緊', 'Careful, an enemy plane is close behind']
+  };
+  for (var m in MORE) LINES[m] = MORE[m];
   for (var c = 0; c < 4; c++) {
     LINES['turn' + c] = ['輪到' + ZH[c] + '色', EN[c] + "'s turn"];
     LINES['fin' + c] = [ZH[c] + '色四架飛機全部到終點！', 'All ' + EN[c] + ' planes are home!'];
+    LINES['hit' + c] = [ZH[c] + '色飛機要返機場', EN[c] + ' plane goes back to the hangar'];
   }
   ['第一名', '第二名', '第三名', '第四名'].forEach(function (z, n) { LINES['place' + (n + 1)] = [z, ['First place', 'Second place', 'Third place', 'Fourth place'][n]]; });
   return LINES;
@@ -408,6 +462,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   'use strict';
   var COL = ['#f2c021', '#2a6fe0', '#25a04a', '#e0343a'];
   var DARK = ['#a47d00', '#17458f', '#146a2f', '#94161b'];
+  var LIGHT = ['#fbe7a1', '#c3d6f7', '#b7e2c2', '#f6bcbd']; // pale squares so the solid planes stand out
+  var NAVY = '#0b2236';
   var ZH = ['黃', '藍', '綠', '紅'], EN = ['Yellow', 'Blue', 'Green', 'Red'];
   var NS = 'http://www.w3.org/2000/svg';
   var SAVE = 'aeroplane-chess-save-v1', PREFS = 'aeroplane-chess-prefs-v1';
@@ -448,77 +504,166 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   var PLANE_D = 'M0,-.3 L.055,-.09 L.29,.04 L.29,.11 L.055,.05 L.045,.2 L.12,.26 L.12,.31 L0,.275 L-.12,.31 L-.12,.26 L-.045,.2 L-.055,.05 L-.29,.11 L-.29,.04 L-.055,-.09 Z';
 
   // ---------- static board ----------
-  var layBoard, layLabels, layMarks, layPlanes, layFx;
+  var layBoard, layLabels, layMarks, layRoute, layPlanes, layFx;
+  function cc(rc) { return [rc[1] + 0.5, rc[0] + 0.5]; }
+  function arrowHead(parent, pt, ang, size, fill) {
+    var g = el('g', { transform: 'translate(' + pt[0] + ',' + pt[1] + ') rotate(' + ang + ') scale(' + size + ')' }, parent);
+    el('path', { d: 'M0,-.5 L.42,.3 L0,.12 L-.42,.3 Z', fill: fill, stroke: NAVY, 'stroke-width': 0.08, 'stroke-linejoin': 'round' }, g);
+    return g;
+  }
+  function chevron(parent, pt, ang, colour, w) {
+    var g = el('g', { transform: 'translate(' + pt[0] + ',' + pt[1] + ') rotate(' + ang + ')' }, parent);
+    el('path', { d: 'M-.17,.07 L0,-.1 L.17,.07', fill: 'none', stroke: colour, 'stroke-width': w || 0.075, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+  }
   function drawBoard() {
     svg.innerHTML = '';
     layBoard = el('g', {}, svg);
-    el('rect', { x: -0.1, y: -0.1, width: 15.2, height: 15.2, rx: 0.45, fill: '#fdf8ec', stroke: '#0b2236', 'stroke-width': 0.08 }, layBoard);
-    for (var k = 0; k < 4; k++) {
+    el('rect', { x: -0.1, y: -0.1, width: 15.2, height: 15.2, rx: 0.45, fill: '#fdf8ec', stroke: NAVY, 'stroke-width': 0.08 }, layBoard);
+    var k, i, p;
+    for (k = 0; k < 4; k++) {
       var a = rotPt(0.15, 0.15, k), b = rotPt(5.85, 5.85, k);
-      var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
-      el('rect', { x: x, y: y, width: 5.7, height: 5.7, rx: 0.45, fill: COL[k], 'fill-opacity': 0.25, stroke: COL[k], 'stroke-width': 0.12 }, layBoard);
+      el('rect', { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: 5.7, height: 5.7, rx: 0.45, fill: COL[k], 'fill-opacity': 0.22, stroke: COL[k], 'stroke-width': 0.12 }, layBoard);
       var c1 = rotPt(1.05, 1.05, k), c2 = rotPt(4.95, 4.95, k);
       el('rect', { x: Math.min(c1[0], c2[0]), y: Math.min(c1[1], c2[1]), width: 3.9, height: 3.9, rx: 0.4, fill: '#fff', 'fill-opacity': 0.75, stroke: COL[k], 'stroke-width': 0.06 }, layBoard);
-      for (var i = 0; i < 4; i++) { var s = slotPt(k, i); el('circle', { cx: s[0], cy: s[1], r: 0.62, fill: COL[k], 'fill-opacity': 0.18, stroke: COL[k], 'stroke-width': 0.06 }, layBoard); }
-      // take-off square with an arrow to the first loop square
-      var tc = AC.cellOf(k, 0), t0 = [tc[1] + 0.5, tc[0] + 0.5], t1 = posPt(k, 0, 1);
-      el('rect', { x: tc[1] + 0.06, y: tc[0] + 0.06, width: 0.88, height: 0.88, rx: 0.2, fill: COL[k], stroke: '#fff', 'stroke-width': 0.05 }, layBoard);
-      var ar = el('g', { transform: 'translate(' + t0[0] + ',' + t0[1] + ') rotate(' + angleTo(t0, t1) + ')' }, layBoard);
-      el('path', { d: 'M0,-.36 L.22,-.08 L.08,-.08 L.08,.2 L-.08,.2 L-.08,-.08 L-.22,-.08 Z', fill: '#fff' }, ar);
-      el('text', { x: t0[0], y: t0[1] + 0.38, 'font-size': 0.2, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 700 }, layBoard, '起飛');
+      for (i = 0; i < 4; i++) { var s = slotPt(k, i); el('circle', { cx: s[0], cy: s[1], r: 0.62, fill: COL[k], 'fill-opacity': 0.16, stroke: COL[k], 'stroke-width': 0.06, 'stroke-dasharray': '0.12 0.08' }, layBoard); }
     }
-    // loop squares
-    AC.T.forEach(function (rc, idx) {
-      var o = AC.squareOwner(idx);
-      el('rect', { x: rc[1] + 0.06, y: rc[0] + 0.06, width: 0.88, height: 0.88, rx: 0.22, fill: COL[o], stroke: DARK[o], 'stroke-width': 0.04 }, layBoard);
-      el('circle', { cx: rc[1] + 0.5, cy: rc[0] + 0.5, r: 0.13, fill: '#fff', 'fill-opacity': 0.55 }, layBoard);
-    });
-    // home straights
+    // the road: one grey ribbon through every loop square in travel order, so corners read as one path
+    var road = AC.T.map(function (rc) { return cc(rc).join(','); });
+    el('polygon', { points: road.join(' '), fill: 'none', stroke: '#9c8f74', 'stroke-width': 0.5, 'stroke-linejoin': 'round' }, layBoard);
+    // each colour's way on (take-off -> its first square) and way in (last loop square -> home lane)
     for (k = 0; k < 4; k++) {
-      for (var p = AC.HOME_START; p <= 56; p++) {
-        var hc = AC.cellOf(k, p);
-        el('rect', { x: hc[1] + 0.06, y: hc[0] + 0.06, width: 0.88, height: 0.88, rx: 0.22, fill: COL[k], 'fill-opacity': 0.55, stroke: COL[k], 'stroke-width': 0.05 }, layBoard);
-        var g = el('g', { transform: 'translate(' + (hc[1] + 0.5) + ',' + (hc[0] + 0.5) + ') rotate(' + (90 + 90 * k) + ')' }, layBoard);
-        el('path', { d: 'M-.2,.08 L0,-.14 L.2,.08', fill: 'none', stroke: '#fff', 'stroke-width': 0.08, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+      var t0 = cc(AC.cellOf(k, 0)), t1 = cc(AC.cellOf(k, 1)), h0 = cc(AC.cellOf(k, 51)), h1 = cc(AC.cellOf(k, 52));
+      el('line', { x1: t0[0], y1: t0[1], x2: t1[0], y2: t1[1], stroke: COL[k], 'stroke-width': 0.5, 'stroke-linecap': 'round' }, layBoard);
+      el('line', { x1: h0[0], y1: h0[1], x2: h1[0], y2: h1[1], stroke: COL[k], 'stroke-width': 0.5, 'stroke-linecap': 'round' }, layBoard);
+    }
+    // loop squares: pale fill, arrow pointing to the next square
+    AC.T.forEach(function (rc, idx) {
+      var o = AC.squareOwner(idx), c = cc(rc), nx = cc(AC.T[(idx + 1) % 52]);
+      el('rect', { x: rc[1] + 0.07, y: rc[0] + 0.07, width: 0.86, height: 0.86, rx: 0.2, fill: LIGHT[o], stroke: COL[o], 'stroke-width': 0.07 }, layBoard);
+      chevron(layBoard, c, angleTo(c, nx), DARK[o], 0.07);
+    });
+    // take-off squares
+    for (k = 0; k < 4; k++) {
+      var tc = AC.cellOf(k, 0), tp = cc(tc), tn = cc(AC.cellOf(k, 1));
+      el('rect', { x: tc[1] + 0.06, y: tc[0] + 0.06, width: 0.88, height: 0.88, rx: 0.2, fill: COL[k], stroke: '#fff', 'stroke-width': 0.06 }, layBoard);
+      var ar = el('g', { transform: 'translate(' + tp[0] + ',' + tp[1] + ') rotate(' + angleTo(tp, tn) + ')' }, layBoard);
+      el('path', { d: 'M0,-.36 L.22,-.08 L.08,-.08 L.08,.2 L-.08,.2 L-.08,-.08 L-.22,-.08 Z', fill: '#fff' }, ar);
+      el('text', { x: tp[0], y: tp[1] + 0.38, 'font-size': 0.2, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 700 }, layBoard, '起飛');
+    }
+    // home lanes: solid colour so each colour's way home is obvious
+    for (k = 0; k < 4; k++) {
+      var e0 = AC.cellOf(k, 52), e1 = AC.cellOf(k, 56);
+      el('rect', { x: Math.min(e0[1], e1[1]) + 0.07, y: Math.min(e0[0], e1[0]) + 0.07, width: Math.abs(e1[1] - e0[1]) + 0.86, height: Math.abs(e1[0] - e0[0]) + 0.86, rx: 0.22, fill: COL[k], stroke: DARK[k], 'stroke-width': 0.06 }, layBoard);
+      for (p = AC.HOME_START; p <= 56; p++) {
+        var hp = cc(AC.cellOf(k, p)), hn = p < 56 ? cc(AC.cellOf(k, p + 1)) : [7.5, 7.5];
+        chevron(layBoard, hp, angleTo(hp, hn), '#fff', 0.09);
       }
+      // the turn-in arrow on the last loop square
+      var l51 = cc(AC.cellOf(k, 51)), l52 = cc(AC.cellOf(k, 52));
+      arrowHead(layBoard, [(l51[0] + l52[0]) / 2, (l51[1] + l52[1]) / 2], angleTo(l51, l52), 0.62, COL[k]);
       // centre triangle
       var p1 = rotPt(6, 6, k), p2 = rotPt(6, 9, k);
       el('polygon', { points: [p1, p2, [7.5, 7.5]].map(function (q) { return q.join(','); }).join(' '), fill: COL[k], stroke: '#fff', 'stroke-width': 0.06 }, layBoard);
     }
-    // dashed shortcut lines
+    // dashed shortcut lines: thick, in the owner's colour, with an arrow at the landing end
     for (k = 0; k < 4; k++) {
-      var f = posPt(k, 0, AC.SHORT_FROM), t = posPt(k, 0, AC.SHORT_TO);
-      el('line', { x1: f[0], y1: f[1], x2: t[0], y2: t[1], stroke: DARK[k], 'stroke-width': 0.11, 'stroke-dasharray': '0.16 0.11', 'stroke-linecap': 'round' }, layBoard);
-      [f, t].forEach(function (q, n) {
-        var gg = el('g', { transform: 'translate(' + q[0] + ',' + q[1] + ') rotate(' + angleTo(q, n ? f : t) + ') scale(1.25)' }, layBoard);
-        el('path', { d: PLANE_D, fill: '#fff', 'fill-opacity': n ? 0.55 : 0.95 }, gg);
-      });
+      var f = posPt(k, 0, AC.SHORT_FROM), t = posPt(k, 0, AC.SHORT_TO), ang = angleTo(f, t);
+      var f2 = [f[0] + (t[0] - f[0]) * 0.12, f[1] + (t[1] - f[1]) * 0.12], t2 = [t[0] - (t[0] - f[0]) * 0.17, t[1] - (t[1] - f[1]) * 0.17];
+      el('line', { x1: f2[0], y1: f2[1], x2: t2[0], y2: t2[1], stroke: NAVY, 'stroke-width': 0.26, 'stroke-linecap': 'round' }, layBoard);
+      el('line', { x1: f2[0], y1: f2[1], x2: t2[0], y2: t2[1], stroke: COL[k], 'stroke-width': 0.15, 'stroke-dasharray': '0.2 0.12' }, layBoard);
+      arrowHead(layBoard, t2, ang, 0.5, COL[k]);
+      var gg = el('g', { transform: 'translate(' + f[0] + ',' + f[1] + ') rotate(' + ang + ') scale(1.2)' }, layBoard);
+      el('circle', { r: 0.3, fill: COL[k], stroke: '#fff', 'stroke-width': 0.04 }, gg);
+      el('path', { d: PLANE_D, fill: '#fff', transform: 'scale(.85)' }, gg);
     }
-    layLabels = el('g', {}, svg); layMarks = el('g', {}, svg); layPlanes = el('g', {}, svg); layFx = el('g', {}, svg);
+    layLabels = el('g', {}, svg); layMarks = el('g', {}, svg); layRoute = el('g', {}, svg); layPlanes = el('g', {}, svg); layFx = el('g', {}, svg);
   }
 
   // ---------- planes ----------
   function planeShape(parent, k, x, y, ang, count, movableI) {
     var g = el('g', { transform: 'translate(' + x + ',' + y + ')', 'class': 'plane', 'data-col': k, 'data-n': count }, parent);
     if (movableI != null) {
-      el('circle', { r: 0.5, fill: 'none', stroke: '#fff', 'stroke-width': 0.09, 'class': 'mov' }, g);
-      el('circle', { r: 0.5, fill: 'none', stroke: DARK[k], 'stroke-width': 0.03, 'stroke-dasharray': '0.1 0.08' }, g);
+      el('circle', { r: 0.58, fill: '#fff36a', 'fill-opacity': 0.35, stroke: '#ffe600', 'stroke-width': 0.11, 'class': 'mov' }, g);
     }
-    var body = el('g', { transform: 'rotate(' + ang + ')' }, g);
-    el('circle', { r: 0.37, fill: COL[k], stroke: '#fff', 'stroke-width': 0.07 }, body);
-    el('path', { d: PLANE_D, fill: '#fff', transform: 'scale(1.05)' }, body);
+    el('ellipse', { cx: 0.05, cy: 0.09, rx: 0.42, ry: 0.4, fill: '#000', 'fill-opacity': 0.28 }, g);
+    var body = el('g', { transform: 'rotate(' + ang + ')', 'data-body': 1 }, g);
+    el('circle', { r: 0.44, fill: NAVY }, body);
+    el('circle', { r: 0.375, fill: COL[k], stroke: '#fff', 'stroke-width': 0.065 }, body);
+    el('path', { d: PLANE_D, fill: '#fff', stroke: DARK[k], 'stroke-width': 0.025, transform: 'scale(1.08)' }, body);
     if (count > 1) {
-      el('circle', { cx: 0.3, cy: -0.3, r: 0.2, fill: '#0b2236', stroke: '#fff', 'stroke-width': 0.04 }, g);
-      el('text', { x: 0.3, y: -0.23, 'font-size': 0.24, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 700 }, g, '×' + count);
+      el('circle', { cx: 0.34, cy: -0.34, r: 0.25, fill: NAVY, stroke: '#fff', 'stroke-width': 0.05 }, g);
+      el('text', { x: 0.34, y: -0.24, 'font-size': 0.3, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 800 }, g, '×' + count);
     }
-    if (movableI != null) { var hit = el('circle', { r: 0.62, fill: 'transparent' }, g); g.setAttribute('data-k', k); g.setAttribute('data-i', movableI); g.style.cursor = 'pointer'; g.setAttribute('role', 'button'); g.setAttribute('aria-label', ZH[k] + '色飛機 ' + EN[k] + ' plane'); }
+    if (movableI != null) { el('circle', { r: 0.62, fill: 'transparent' }, g); g.setAttribute('data-k', k); g.setAttribute('data-i', movableI); g.style.cursor = 'pointer'; g.setAttribute('role', 'button'); g.setAttribute('aria-label', ZH[k] + '色飛機 ' + EN[k] + ' plane'); }
     return g;
   }
 
+  // ---------- route preview: where each movable plane would go ----------
+  function arc(a, b, h) {
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
+    return 'M' + a.join(',') + ' Q' + (mx - dy / L * h) + ',' + (my + dx / L * h) + ' ' + b.join(',');
+  }
+  function drawPreview(k, i, numbered) {
+    var res; try { res = AC.move(st, i); } catch (e) { return; }
+    var p0 = st.planes[k][i], prev = posPt(k, i, p0), steps = [prev], parts = [], knocks = [], last = null, n = 0, tags = [];
+    res.trace.forEach(function (f) {
+      if (f.knock) { f.knock.forEach(function (o) { knocks.push(posPt(o[0], o[1], st.planes[o[0]][o[1]])); }); return; }
+      var to = posPt(f.k, f.i, f.pos);
+      if (f.kind === 'step') { steps.push(to); n++; if (numbered) tags.push([to, n]); }
+      else { if (steps.length > 1) parts.push({ line: steps }); parts.push({ hop: [prev, to], kind: f.kind }); steps = [to]; }
+      prev = to; last = f;
+    });
+    if (steps.length > 1) parts.push({ line: steps });
+    var g = el('g', { 'pointer-events': 'none' }, layRoute);
+    parts.forEach(function (pt) {
+      if (pt.line) {
+        var d = 'M' + pt.line.map(function (q) { return q.join(','); }).join(' L');
+        el('path', { d: d, fill: 'none', stroke: NAVY, 'stroke-width': 0.3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.75 }, g);
+        el('path', { d: d, fill: 'none', stroke: '#fff', 'stroke-width': 0.14, 'stroke-dasharray': '0.18 0.12', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'class': 'route' }, g);
+      } else {
+        var bad = pt.kind === 'bounce', hd = pt.kind === 'fly' ? 1.1 : 0.6;
+        var dd = arc(pt.hop[0], pt.hop[1], hd);
+        el('path', { d: dd, fill: 'none', stroke: NAVY, 'stroke-width': 0.3, 'stroke-linecap': 'round', 'stroke-opacity': 0.75 }, g);
+        el('path', { d: dd, fill: 'none', stroke: bad ? '#ff5252' : '#fff36a', 'stroke-width': 0.14, 'stroke-dasharray': '0.18 0.12', 'stroke-linecap': 'round', 'class': 'route' }, g);
+        var lab = { jump: '+4', fly: '捷徑', takeoff: '起飛', bounce: '彈返' }[pt.kind];
+        if (lab) {
+          var mid = [(pt.hop[0][0] + pt.hop[1][0]) / 2, (pt.hop[0][1] + pt.hop[1][1]) / 2];
+          var dx = pt.hop[1][0] - pt.hop[0][0], dy = pt.hop[1][1] - pt.hop[0][1], L = Math.sqrt(dx * dx + dy * dy) || 1;
+          var lp = [mid[0] - dy / L * hd * 0.55, mid[1] + dx / L * hd * 0.55], w = 0.22 * lab.length + 0.2;
+          el('rect', { x: lp[0] - w / 2, y: lp[1] - 0.2, width: w, height: 0.4, rx: 0.15, fill: bad ? '#c8202a' : NAVY, stroke: '#fff', 'stroke-width': 0.04 }, g);
+          el('text', { x: lp[0], y: lp[1] + 0.1, 'font-size': 0.28, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 700 }, g, lab);
+        }
+      }
+    });
+    tags.forEach(function (t) {
+      el('circle', { cx: t[0][0] - 0.3, cy: t[0][1] + 0.3, r: 0.16, fill: NAVY, stroke: '#fff', 'stroke-width': 0.03 }, g);
+      el('text', { x: t[0][0] - 0.3, y: t[0][1] + 0.38, 'font-size': 0.22, 'text-anchor': 'middle', fill: '#fff', 'font-weight': 700 }, g, t[1]);
+    });
+    knocks.forEach(function (q) {
+      var x = el('g', { transform: 'translate(' + q[0] + ',' + q[1] + ')' }, g);
+      el('circle', { r: 0.5, fill: 'none', stroke: '#ff2a2a', 'stroke-width': 0.1, 'class': 'mov' }, x);
+      el('path', { d: 'M-.22,-.22 L.22,.22 M.22,-.22 L-.22,.22', stroke: '#ff2a2a', 'stroke-width': 0.12, 'stroke-linecap': 'round' }, x);
+    });
+    // landing spot: a ghost plane you can tap
+    if (last && last.pos !== p0) {
+      var dest = posPt(k, i, last.pos), gh = el('g', { transform: 'translate(' + dest[0] + ',' + dest[1] + ')', 'data-k': k, 'data-i': i, role: 'button', 'aria-label': '去呢度 Move here' }, layRoute);
+      gh.style.cursor = 'pointer';
+      el('circle', { r: 0.46, fill: COL[k], 'fill-opacity': 0.45, stroke: '#fff', 'stroke-width': 0.08, 'stroke-dasharray': '0.14 0.09' }, gh);
+      el('path', { d: PLANE_D, fill: '#fff', 'fill-opacity': 0.9, transform: 'rotate(' + (last.pos === AC.HANGAR || last.pos === AC.FINISH ? 0 : angleTo(dest, posPt(k, i, last.pos + 1))) + ') scale(1.05)' }, gh);
+      el('circle', { r: 0.62, fill: 'transparent' }, gh);
+      if (last.pos === AC.FINISH) el('text', { x: 0, y: -0.55, 'font-size': 0.36, 'text-anchor': 'middle' }, gh, '🏁');
+    }
+  }
+
   function render(hide) {
-    layPlanes.innerHTML = ''; layLabels.innerHTML = '';
+    layPlanes.innerHTML = ''; layLabels.innerHTML = ''; layMarks.innerHTML = ''; layRoute.innerHTML = '';
     var cur = st.phase === 'over' ? -1 : AC.current(st);
     var mov = (st.phase === 'move' && !busy) ? AC.movable(st, st.roll) : [];
+    if (cur >= 0) {
+      // ring round the base of whoever's turn it is
+      var a = rotPt(0.15, 0.15, cur), b = rotPt(5.85, 5.85, cur);
+      el('rect', { x: Math.min(a[0], b[0]) - 0.02, y: Math.min(a[1], b[1]) - 0.02, width: 5.74, height: 5.74, rx: 0.5, fill: 'none', stroke: COL[cur], 'stroke-width': 0.28, 'class': 'glow' }, layMarks);
+    }
     st.order.forEach(function (k) {
       var hc0 = rotPt(3, 3, k), lp = [hc0[0], hc0[1] < 7.5 ? 0.62 : 14.62];
       var place = st.places.indexOf(k);
@@ -538,6 +683,12 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       });
       if (fin) { var fp = finishPt(k); planeShape(layPlanes, k, fp[0], fp[1], 0, fin, null); }
     });
+    // route preview for each plane that can move (one per starting square)
+    if (mov.length) {
+      var seen = {}, pick = [];
+      mov.forEach(function (i) { var p = st.planes[cur][i], key = p === AC.HANGAR ? 'h' : p; if (!seen[key]) { seen[key] = 1; pick.push(i); } });
+      pick.forEach(function (i) { drawPreview(cur, i, pick.length <= 2); });
+    }
     // every colour must show exactly 4 planes (3 while one is flying)
     st.order.forEach(function (k) {
       var n = 0; layPlanes.querySelectorAll('[data-col="' + k + '"]').forEach(function (g) { n += +g.getAttribute('data-n'); });
@@ -565,6 +716,17 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     var m = msgText();
     $('msgA').innerHTML = m; $('msgB').innerHTML = m;
     $('places').innerHTML = st.places.map(function (c, n) { return '<span>' + ['🥇', '🥈', '🥉', '4.'][n] + '<span class="sw" style="--c:' + COL[c] + '"></span>' + esc(st.names[c] || ZH[c]) + '</span>'; }).join('');
+    // one chip per player: hangar / flying / home, and how far round they are
+    var chips = st.order.map(function (c) {
+      var pl = st.planes[c], hang = 0, fly = 0, home = 0, far = 0;
+      pl.forEach(function (p) { if (p === AC.HANGAR) hang++; else if (p === AC.FINISH) home++; else fly++; far += Math.max(0, p); });
+      var place = st.places.indexOf(c);
+      return '<div class="ps' + (c === k ? ' cur' : '') + (place >= 0 ? ' out' : '') + '" style="--c:' + COL[c] + '">' +
+        '<span class="sw"></span><b>' + (place >= 0 ? ['🥇', '🥈', '🥉', '4.'][place] + ' ' : '') + esc(st.names[c] || ZH[c] + '色') + '</b>' +
+        '<span class="cnt">機場 <em>' + hang + '</em> · 飛緊 <em>' + fly + '</em> · 到咗 <em>' + home + '</em></span>' +
+        '<span class="bar" title="進度"><i style="width:' + Math.round(far / (AC.FINISH * 4) * 100) + '%"></i></span></div>';
+    }).join('');
+    $('statusA').innerHTML = chips; $('statusB').innerHTML = chips;
     $('undo').disabled = !hist.length || busy;
     $('mute').innerHTML = prefs.mute || prefs.lang === 'off' ? '🔇 靜音<small>Voice off</small>' : '🔊 語音<small>Voice on</small>';
   }
@@ -596,9 +758,12 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   }
 
   // ---------- voice guide (Cantonese / English) ----------
+  // Recorded clips are used when present: voice/yue/<id>.mp3 and voice/en/<id>.mp3 (ids are the keys of AC_LINES),
+  // or a voice/manifest.json {"yue":{"id":"file.mp3"},"en":{...}}. Any line without a clip is spoken by the device's own voice.
   var LINES = AC_LINES;
-  var clips = null; // optional recorded clips: voice/manifest.json {"yue":{"key":"file.mp3"},"en":{...}}
-  var clipAudio = null, clipQueue = [];
+  var manifest = null, clipDir = { yue: false, en: false };
+  var clipAudio = null, vq = [], vBusy = false, vTimer = null, vToken = 0;
+  var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
   function voiceLangs() { if (prefs.mute || prefs.lang === 'off') return []; return prefs.lang === 'both' ? ['yue', 'en'] : [prefs.lang === 'en' ? 'en' : 'yue']; }
   var voices = [];
   function loadVoices() { try { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { voices = []; } }
@@ -608,39 +773,92 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     for (var r = 0; r < re.length; r++) { var v = voices.filter(function (x) { return re[r].test(x.lang); }); if (v.length) return v.filter(function (x) { return /premium|enhanced|neural/i.test(x.name); })[0] || v[0]; }
     return null;
   }
-  function stopVoice() {
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
-    clipQueue = []; if (clipAudio) { try { clipAudio.pause(); } catch (e) {} }
+  function clipSrc(lang, id) {
+    if (manifest && manifest[lang]) return manifest[lang][id] ? 'voice/' + manifest[lang][id] : null;
+    return clipDir[lang] ? 'voice/' + lang + '/' + id + '.mp3' : null;
   }
+  function stopVoice() {
+    vToken++; vq = []; vBusy = false; clearTimeout(vTimer);
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    if (clipAudio) { try { clipAudio.onended = clipAudio.onerror = null; clipAudio.pause(); } catch (e) {} }
+  }
+  // queue lines; clips play one after another, runs of lines with no clip are spoken as one sentence
   function say(keys) {
     keys = keys.filter(function (k) { return LINES[k]; });
     if (!keys.length) return;
     voiceLangs().forEach(function (lang) {
-      var li = lang === 'yue' ? 0 : 1;
-      if (clips && clips[lang] && keys.every(function (k) { return clips[lang][k]; })) {
-        keys.forEach(function (k) { clipQueue.push('voice/' + clips[lang][k]); }); playClips(); return;
-      }
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      var u = new SpeechSynthesisUtterance(keys.map(function (k) { return LINES[k][li]; }).join(lang === 'yue' ? '，' : '. '));
-      u.lang = lang === 'yue' ? 'zh-HK' : 'en-GB';
-      var v = pickVoice(lang); if (v) u.voice = v;
-      u.rate = lang === 'yue' ? 1.0 : 1.0;
-      try { speechSynthesis.speak(u); } catch (e) {}
+      var li = lang === 'yue' ? 0 : 1, run = null;
+      keys.forEach(function (id) {
+        var src = clipSrc(lang, id), text = LINES[id][li];
+        if (src) { run = null; vq.push({ lang: lang, src: src, text: text }); }
+        else if (run) run.text += (/[！。？!?.]$/.test(run.text) ? (lang === 'yue' ? '' : ' ') : (lang === 'yue' ? '，' : '. ')) + text;
+        else { run = { lang: lang, src: null, text: text }; vq.push(run); }
+      });
     });
+    pump();
   }
-  function playClips() {
-    if (!clipAudio) clipAudio = new Audio();
-    if (!clipAudio.paused && !clipAudio.ended) return;
-    var next = clipQueue.shift(); if (!next) return;
-    clipAudio.src = next; clipAudio.onended = playClips; clipAudio.play().catch(function () { clipQueue = []; });
+  function pump() {
+    if (vBusy) return;
+    var it = vq.shift(); if (!it) return;
+    vBusy = true;
+    var my = ++vToken, done = false;
+    var fin = function () { if (done || my !== vToken) return; done = true; clearTimeout(vTimer); vBusy = false; pump(); };
+    if (it.src) {
+      var failed = function () { if (done || my !== vToken) return; done = true; clearTimeout(vTimer); vBusy = false; vq.unshift({ lang: it.lang, src: null, text: it.text }); pump(); };
+      if (!clipAudio) clipAudio = new Audio();
+      clipAudio.onended = fin; clipAudio.onerror = failed;
+      clipAudio.src = it.src;
+      try { var pr = clipAudio.play(); if (pr && pr.catch) pr.catch(failed); } catch (e) { failed(); }
+      vTimer = setTimeout(fin, 15000);
+      return;
+    }
+    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { done = true; vBusy = false; return pump(); }
+    var u = new SpeechSynthesisUtterance(it.text);
+    u.lang = it.lang === 'yue' ? 'zh-HK' : 'en-GB';
+    var v = pickVoice(it.lang); if (v) u.voice = v;
+    u.rate = 1.0;
+    u.onend = fin; u.onerror = fin;
+    vTimer = setTimeout(fin, 1200 + it.text.length * (it.lang === 'yue' ? 280 : 85));
+    try { speechSynthesis.speak(u); } catch (e) { fin(); }
   }
   var unlocked = false;
   function unlockAudio() {
     if (unlocked) return; unlocked = true;
     try { if (window.speechSynthesis) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.resume) actx.resume(); } catch (e) {}
+    try { if (!clipAudio) clipAudio = new Audio(); if (!vBusy) { clipAudio.src = SILENT; var pr = clipAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
   }
-  try { fetch('voice/manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { clips = j; }).catch(function () {}); } catch (e) {}
+  try {
+    fetch('voice/manifest.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && (j.yue || j.en)) manifest = j; }).catch(function () {});
+    ['yue', 'en'].forEach(function (lang) {
+      fetch('voice/' + lang + '/roll1.mp3', { method: 'HEAD' }).then(function (r) { clipDir[lang] = r.ok; }).catch(function () {});
+    });
+  } catch (e) {}
+
+  // hints that help at first but would nag later: say each at most `max` times a game
+  var hints = {};
+  function hint(id, max) { hints[id] = hints[id] || 0; if (hints[id] >= max) return []; hints[id]++; return [id]; }
+  function turnKeys(k) {
+    var keys = ['turn' + k];
+    var allHangar = st.planes[k].every(function (p) { return p === AC.HANGAR || p === AC.FINISH; });
+    if (allHangar) keys = keys.concat(hint(st.rules.evenTakeoff ? 'evenHint' : 'sixHint', 6));
+    else keys = keys.concat(hint('tapDice', 3));
+    return keys;
+  }
+  // after a move: is the moved plane within reach (1-6 squares) of an enemy plane behind it?
+  function inDanger(k, p) {
+    if (p < 1 || p > AC.LOOP_END) return false;
+    var me = AC.loopIndex(k, p), hit = false;
+    st.order.forEach(function (o) {
+      if (o === k || st.places.indexOf(o) >= 0) return;
+      st.planes[o].forEach(function (q) {
+        if (q < 1 || q > AC.LOOP_END) return;
+        var d = (me - AC.loopIndex(o, q) + 52) % 52;
+        if (d >= 1 && d <= 6 && q + d <= AC.LOOP_END) hit = true;
+      });
+    });
+    return hit;
+  }
 
   // ---------- game flow ----------
   var forced = [];
@@ -672,8 +890,11 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         busy = false; render(); saveGame();
         var spots = {}; ev.movable.forEach(function (i) { spots[st.planes[k][i]] = i; });
         var only = Object.keys(spots);
-        if (prefs.auto && only.length === 1) { say(keys); later(function () { if (st.phase === 'move' && !busy) doMove(ev.movable[0]); }, 650); }
-        else say(keys.concat(hist.length < 6 ? ['pick'] : []));
+        if (prefs.auto && only.length === 1) { say(keys.concat(hint('autoMove', 2))); later(function () { if (st.phase === 'move' && !busy) doMove(ev.movable[0]); }, 1100); }
+        else {
+          var extra = only.length === 1 ? hint('pick', 3) : only.indexOf(String(AC.HANGAR)) >= 0 ? hint('canTakeoff', 3) : hint('choose2', 3);
+          say(keys.concat(extra, hint('pickRoute', 2)));
+        }
         return;
       }
       if (ev.type === 'pass') {
@@ -687,7 +908,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         lastMsg = who(k) + '三次 6 點！' + (ev.planes.length ? '罰返機場' : '冇飛機要罰') + ' <span class="en">Three 6s! ' + (ev.planes.length ? 'Back to the hangar.' : 'Nothing to send back.') + '</span>';
         keys.push('penalty'); toast('三次 6 點！', 'Three sixes! Back to the hangar'); tone(180, 0.4, 'sawtooth', 0.05);
       }
-      if (st.phase === 'roll' && AC.current(st) === k) keys.push('again'); else if (st.phase !== 'over') keys.push('turn' + AC.current(st));
+      if (st.phase === 'roll' && AC.current(st) === k) { keys.push('again'); if (st.sixes === 2 && st.rules.sixPenalty !== 'off') keys = keys.concat(hint('twoSixes', 3)); }
+      else if (st.phase !== 'over') keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
       later(function () { busy = false; render(); saveGame(); }, 450);
       render();
@@ -714,13 +936,17 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     });
     render([k, i]);
     var mover = planeShape(layFx, k, start[0], start[1], heading(k, i, old.planes[k][i]), 1, null);
-    var body = mover.firstChild;
+    var body = mover.querySelector('[data-body]');
     var n = 0;
     function nextSeg() {
       voiceAt.forEach(function (v) {
         if (v.seg !== n) return;
-        if (v.key !== 'takeoff') say([v.key]); else tone(660, 0.18, 'triangle', 0.06);
-        if (v.knock) { tone(160, 0.35, 'sawtooth', 0.06); v.knock.forEach(function (o) { flash(o[0], old.planes[o[0]][o[1]]); }); }
+        if (v.key === 'takeoff') tone(660, 0.18, 'triangle', 0.06);
+        if (v.knock) {
+          tone(160, 0.35, 'sawtooth', 0.06); v.knock.forEach(function (o) { flash(o[0], old.planes[o[0]][o[1]]); });
+          var hitCols = []; v.knock.forEach(function (o) { if (hitCols.indexOf('hit' + o[0]) < 0) hitCols.push('hit' + o[0]); });
+          say([v.key].concat(hitCols));
+        } else say([v.key]);
       });
       if (n >= segs.length) return finish();
       var sg = segs[n++], d = DUR[sg.kind] || 170, t0 = null;
@@ -744,7 +970,22 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       var keys = [], last = res.trace.filter(function (f) { return f.kind; }).pop();
       var steps = res.trace.filter(function (f) { return f.kind === 'step'; });
       if (steps.length > 1 && steps[steps.length - 1].pos < steps[steps.length - 2].pos) keys.push('overshoot');
-      if (last && last.pos === AC.FINISH) { keys.push('home'); tone(990, 0.25, 'triangle', 0.06); }
+      if (last && last.pos === AC.FINISH) {
+        keys.push('home'); tone(990, 0.25, 'triangle', 0.06);
+        var left = st.planes[k].filter(function (q) { return q !== AC.FINISH; }).length;
+        if (left === 1) keys.push('lastPlane');
+      } else {
+        var np = st.planes[k][i];
+        if (np >= AC.HOME_START && np < AC.FINISH) {
+          if (old.planes[k][i] < AC.HOME_START) keys.push('homeLane');
+          keys.push('need' + (AC.FINISH - np));
+          if (st.rules.exactFinish) keys = keys.concat(hint('exactHint', 2));
+        } else if (np === AC.LOOP_END) keys.push('need6');
+        else if (np >= 1 && np < AC.LOOP_END) {
+          if (st.planes[k].some(function (q, j) { return j !== i && q === np; })) keys = keys.concat(hint('stack', 3));
+          else if (inDanger(k, np)) keys = keys.concat(hint('danger', 4));
+        }
+      }
       lastMsg = '';
       if (st.places.length > before) {
         st.places.slice(before).forEach(function (c, j) {
@@ -753,8 +994,11 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         toast((st.names[k] || ZH[k] + '色') + ' 第 ' + (before + 1) + ' 名！', (st.names[k] || EN[k]) + ' finishes #' + (before + 1));
       }
       if (st.phase === 'over') keys.push('gameover');
-      else if (AC.current(st) === k && st.phase === 'roll') { keys.push('again'); lastMsg = '擲到 6，再擲多次 <span class="en">A 6, roll again</span>'; }
-      else keys.push('turn' + AC.current(st));
+      else if (AC.current(st) === k && st.phase === 'roll') {
+        keys.push('again'); lastMsg = '擲到 6，再擲多次 <span class="en">A 6, roll again</span>';
+        if (st.sixes === 2 && st.rules.sixPenalty !== 'off') keys = keys.concat(hint('twoSixes', 3));
+      }
+      else keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
       busy = false; render(); saveGame();
       if (st.phase === 'over') later(showResults, 1200);
@@ -781,6 +1025,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     clearTimers(); stopVoice(); layFx.innerHTML = '';
     st = hist.pop(); lastMsg = '已復原 <span class="en">Undone</span>';
     render(); saveGame();
+    say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st)) : []));
   }
 
   // ---------- dialogs ----------
@@ -831,8 +1076,9 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   function startGame(cols, names, rules) {
     clearTimers(); stopVoice();
     st = AC.newGame(cols, names, rules); hist = []; lastMsg = ''; busy = false;
+    hints = {};
     render(); saveGame();
-    say(['turn' + AC.current(st)]);
+    say(['newGame'].concat(turnKeys(AC.current(st))));
   }
   function showSetup() { buildSetup(); if (!$('setup').open) $('setup').showModal(); }
   function buildRules() {
@@ -840,7 +1086,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     var items = [
       ['輪流擲骰：撳閃緊嘅骰仔。', 'Take turns: tap the bouncing dice.'],
       [R.evenTakeoff ? '擲雙數（2、4、6）可以將一架飛機由機場推去起飛點。' : '擲 6 點先可以將一架飛機由機場推去起飛點。', R.evenTakeoff ? 'An even roll (2, 4, 6) moves a plane from the hangar to the take-off square.' : 'A 6 moves a plane from the hangar to the take-off square.'],
-      ['撳一架閃緊嘅飛機就行，依住自己顏色嘅路線順時針飛一圈，再入自己顏色嘅直路去中間終點。', 'Tap a flashing plane to move it. Planes fly clockwise round the board, then up their own coloured path to the centre.']
+      ['撳一架閃緊嘅飛機就行，依住格仔上面嘅箭咀順時針飛一圈，去到自己顏色嘅大箭咀就轉入自己顏色嘅直路，去中間終點。', 'Tap a flashing plane to move it. Planes follow the arrows clockwise round the board, then turn at the big arrow of their colour into their own lane to the centre.'],
+      ['擲完骰，白色虛線會顯示每架飛機會行嘅路線，半透明飛機就係會停嘅位置；撳飛機或者撳嗰個位置都得。', 'After you roll, a white dotted line shows where each plane would go, and a see-through plane marks where it stops. Tap the plane or that spot.']
     ];
     if (R.sixAgain) items.push(['擲到 6 點可以再擲。' + (R.sixPenalty === 'off' ? '' : '連續三次 6 點，' + (R.sixPenalty === 'all' ? '跑道上全部飛機' : '最前嗰架飛機') + '返機場。'), 'A 6 rolls again.' + (R.sixPenalty === 'off' ? '' : ' Three 6s in a row send ' + (R.sixPenalty === 'all' ? 'all your planes on the track' : 'your front plane') + ' back to the hangar.')]);
     if (R.colorJump) items.push(['踩中自己顏色嘅格，向前跳 4 格去下一個同色格。', 'Land on your own colour: jump 4 to the next square of your colour.']);
@@ -854,7 +1101,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   function showResults() {
     $('resultList').innerHTML = st.places.map(function (c, n) { return '<li>' + ['🥇', '🥈', '🥉', '4.'][n] + ' <span class="sw" style="--c:' + COL[c] + '"></span> ' + esc(st.names[c] || ZH[c] + '色 ' + EN[c]) + '</li>'; }).join('');
     $('moveCount').textContent = st.moves;
-    if (!$('results').open) $('results').showModal();
+    if (!$('results').open) { $('results').showModal(); say(['playAgain']); }
   }
 
   // ---------- wiring ----------
@@ -866,13 +1113,13 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     flipped = !flipped;
     svg.classList.remove('a1', 'a2'); void svg.getBoundingClientRect();
     svg.classList.toggle('flipped', flipped); svg.classList.add(flipped ? 'a1' : 'a2');
-    saveGame();
+    saveGame(); unlockAudio(); say(['flip']);
   });
   svg.addEventListener('animationend', function () { svg.classList.remove('a1', 'a2'); });
   $('mute').addEventListener('click', function () {
     unlockAudio();
     if (prefs.lang === 'off') { prefs.lang = 'yue'; prefs.mute = false; } else prefs.mute = !prefs.mute;
-    if (prefs.mute) stopVoice(); else say(st && st.phase !== 'over' ? ['turn' + AC.current(st)] : []);
+    if (prefs.mute) stopVoice(); else { stopVoice(); say(['voiceOn'].concat(st && st.phase === 'roll' ? turnKeys(AC.current(st)) : [])); }
     savePrefs(); renderPanels();
   });
   $('rulesBtn').addEventListener('click', function () { buildRules(); $('rules').showModal(); });
