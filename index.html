@@ -646,8 +646,10 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     });
     // landing spot: a ghost plane you can tap
     if (last && last.pos !== p0) {
-      var dest = posPt(k, i, last.pos), gh = el('g', { transform: 'translate(' + dest[0] + ',' + dest[1] + ')', 'data-k': k, 'data-i': i, role: 'button', 'aria-label': '去呢度 Move here' }, layRoute);
-      gh.style.cursor = 'pointer';
+      var dest = posPt(k, i, last.pos), gh = el('g', { transform: 'translate(' + dest[0] + ',' + dest[1] + ')' }, layRoute);
+      // the landing spot is a tap target only when no plane sits there (a plane on top would take the tap)
+      var taken = st.order.some(function (o) { return st.planes[o].some(function (q, j) { return !(o === k && j === i) && q !== AC.HANGAR && q !== AC.FINISH && Math.abs(posPt(o, j, q)[0] - dest[0]) + Math.abs(posPt(o, j, q)[1] - dest[1]) < 0.1; }); });
+      if (!taken && last.pos !== AC.FINISH && last.pos !== AC.HANGAR) { gh.setAttribute('data-k', k); gh.setAttribute('data-i', i); gh.setAttribute('role', 'button'); gh.setAttribute('aria-label', '去呢度 Move here'); gh.style.cursor = 'pointer'; }
       el('circle', { r: 0.46, fill: COL[k], 'fill-opacity': 0.45, stroke: '#fff', 'stroke-width': 0.08, 'stroke-dasharray': '0.14 0.09' }, gh);
       el('path', { d: PLANE_D, fill: '#fff', 'fill-opacity': 0.9, transform: 'rotate(' + (last.pos === AC.HANGAR || last.pos === AC.FINISH ? 0 : angleTo(dest, posPt(k, i, last.pos + 1))) + ') scale(1.05)' }, gh);
       el('circle', { r: 0.62, fill: 'transparent' }, gh);
@@ -1143,6 +1145,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   $('setup').addEventListener('cancel', function (e) { if (!st) e.preventDefault(); });
 
   var saved = null;
+  if (/demo=mid/.test(location.hash)) { var dm = AC.newGame([3, 0, 1, 2], null, {}); dm.planes[3] = [5, 5, 22, -1]; dm.planes[0] = [12, 0, -1, 57]; dm.planes[1] = [40, 53, -1, -1]; dm.planes[2] = [30, 2, 57, 57]; localStorage.setItem(SAVE, JSON.stringify({ st: dm, hist: [] })); forced = [4]; }
   if (/demo=finish/.test(location.hash)) { var d = AC.newGame([3, 1], null, {}); d.planes[3] = [57, 57, 57, 56]; d.planes[1] = [57, 57, 30, -1]; localStorage.setItem(SAVE, JSON.stringify({ st: d, hist: [] })); forced = [1]; }
   try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) {}
   if (saved && saved.st && saved.st.v === 1 && Array.isArray(saved.st.order) && !AC.check(saved.st).length) {
