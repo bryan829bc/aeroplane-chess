@@ -793,7 +793,11 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     return null;
   }
   function clipSrc(lang, id) {
-    if (manifest && manifest[lang]) return manifest[lang][id] ? 'voice/' + manifest[lang][id] : null;
+    if (manifest && manifest[lang]) {
+      var m = manifest[lang];
+      if (Array.isArray(m)) return m.indexOf(id) >= 0 ? 'voice/' + lang + '/' + id + '.mp3' : null; // {"yue":[ids],"en":[ids]}
+      return m[id] ? 'voice/' + m[id] : null; // {"yue":{"id":"file.mp3"}}
+    }
     return clipDir[lang] ? 'voice/' + lang + '/' + id + '.mp3' : null;
   }
   function stopVoice() {
