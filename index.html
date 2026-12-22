@@ -722,7 +722,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     var over = st.phase === 'over', k = over ? null : AC.current(st);
     var who = k == null ? '<span class="who">🏁 完場 <span class="en">Game over</span></span>' :
       '<span class="who"><span class="sw" style="--c:' + COL[k] + '"></span>' + (isAI(k) ? '🤖 ' : '') + esc(st.names[k] || ZH[k] + '色') + ' <span class="en">' + (st.names[k] ? '' : EN[k]) + '</span></span>' +
-      (isAI(k) ? '<span class="phase">' + AI_ZH[aiOf(k)] + '諗緊… · ' + AI_EN[aiOf(k)] + '</span>' :
+      (isAI(k) ? '<span class="phase">' + AI_ZH[aiOf(k)] + ' · ' + (aiOf(k) === 'hard' ? 'Advanced' : 'Easy') + '</span>' :
       st.phase === 'roll' ? '<span class="phase">擲骰 · Roll</span>' : '<span class="phase">揀飛機 · Pick a plane</span>');
     $('turnA').innerHTML = who; $('turnB').innerHTML = who;
     ['diceA', 'diceB'].forEach(function (id) {
