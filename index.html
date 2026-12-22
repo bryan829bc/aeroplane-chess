@@ -111,7 +111,9 @@ dialog button { background: #e6edf3; color: #1b2a36; border-color: #c7d4df; }
 dialog button small { color: #5b6d7d; }
 dialog button.primary { background: #c8202a; color: #fff; border-color: #c8202a; font-weight: 600; } dialog button.primary small { color: #ffe1e1; }
 .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
-.players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.players { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.pl select { font: inherit; font-size: 15px; padding: 6px 4px; border-radius: 9px; border: 1px solid #cbd5de; background: #fff; flex: none; }
+.ps .cpu { font-size: 12px; color: var(--muted); }
 .pl { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; border: 2px solid #d5dde4; background: #fff; }
 .pl.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, #fff); }
 .pl input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--c); flex: none; }
@@ -442,13 +444,18 @@ var AC_LINES = (function () {
     flip: ['棋盤轉咗方向', 'Board turned round'],
     playAgain: ['多謝大家！想再玩就撳再玩一局', 'Thanks for playing! Tap Play again for another round.'],
     niceKnock: ['好嘢！', 'Nice one!'],
-    danger: ['小心，後面有敵機追緊', 'Careful, an enemy plane is close behind']
+    danger: ['小心，後面有敵機追緊', 'Careful, an enemy plane is close behind'],
+    cpuJoin: ['今局有電腦一齊玩', 'Computer players are joining this game'],
+    cpuEasy: ['電腦用簡單程度', 'The computer is on easy'],
+    cpuHard: ['電腦用進階程度，小心啲', 'The computer is on advanced, watch out'],
+    cpuKnockYou: ['俾電腦撞返機場，報仇喇！', 'The computer knocked you back. Time for revenge!']
   };
   for (var m in MORE) LINES[m] = MORE[m];
   for (var c = 0; c < 4; c++) {
     LINES['turn' + c] = ['輪到' + ZH[c] + '色', EN[c] + "'s turn"];
     LINES['fin' + c] = [ZH[c] + '色四架飛機全部到終點！', 'All ' + EN[c] + ' planes are home!'];
     LINES['hit' + c] = [ZH[c] + '色飛機要返機場', EN[c] + ' plane goes back to the hangar'];
+    LINES['cpuTurn' + c] = ['輪到' + ZH[c] + '色電腦', EN[c] + ' computer\'s turn'];
   }
   ['第一名', '第二名', '第三名', '第四名'].forEach(function (z, n) { LINES['place' + (n + 1)] = [z, ['First place', 'Second place', 'Third place', 'Fourth place'][n]]; });
   return LINES;
@@ -469,13 +476,17 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   var SAVE = 'aeroplane-chess-save-v1', PREFS = 'aeroplane-chess-prefs-v1';
   var $ = function (id) { return document.getElementById(id); };
   var svg = $('board');
-  var prefs = { auto: true, sound: true, lang: 'yue', mute: false, colours: [3, 1], names: ['', '', '', ''], rules: {} };
+  var prefs = { auto: true, sound: true, lang: 'yue', mute: false, colours: [3, 1], names: ['', '', '', ''], rules: {}, ai: ['', '', '', ''] };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch (e) {}
   var savePrefs = function () { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) {} };
   var st = null, hist = [], busy = false, flipped = false, timers = [];
   var saveGame = function () { try { localStorage.setItem(SAVE, JSON.stringify({ st: st, hist: hist.slice(-150), flipped: flipped })); } catch (e) {} };
   function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
-  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; aiPending = false; }
+  var aiPending = false;
+  function aiOf(k) { return st && st.ai && st.ai[k] ? st.ai[k] : ''; } // '' person, 'easy', 'hard'
+  function isAI(k) { return !!aiOf(k); }
+  var AI_ZH = { easy: '電腦·簡單', hard: '電腦·進階' }, AI_EN = { easy: 'Computer, easy', hard: 'Computer, advanced' };
 
   // ---------- geometry ----------
   function rotPt(x, y, k) { for (var j = 0; j < k; j++) { var t = x; x = 15 - y; y = t; } return [x, y]; }
@@ -669,7 +680,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     st.order.forEach(function (k) {
       var hc0 = rotPt(3, 3, k), lp = [hc0[0], hc0[1] < 7.5 ? 0.62 : 14.62];
       var place = st.places.indexOf(k);
-      var label = (st.names[k] || ZH[k] + ' ' + EN[k]) + (place >= 0 ? '  🏅' + (place + 1) : '');
+      var label = (isAI(k) ? '🤖 ' : '') + (st.names[k] || ZH[k] + ' ' + EN[k]) + (place >= 0 ? '  🏅' + (place + 1) : '');
       el('text', { x: lp[0], y: lp[1] + 0.13, 'font-size': 0.42, 'text-anchor': 'middle', fill: DARK[k], 'font-weight': k === cur ? 800 : 500 }, layLabels, (k === cur ? '▶ ' : '') + label);
       var groups = {}, fin = 0;
       st.planes[k].forEach(function (p, i) {
@@ -702,6 +713,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     });
     window.__planeCounts = st.order.map(function (k) { var n = 0; layPlanes.querySelectorAll('[data-col="' + k + '"]').forEach(function (g) { n += +g.getAttribute('data-n'); }); return n; });
     renderPanels();
+    if (!hide) aiTick();
   }
 
   // ---------- panels ----------
@@ -709,12 +721,13 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   function renderPanels() {
     var over = st.phase === 'over', k = over ? null : AC.current(st);
     var who = k == null ? '<span class="who">🏁 完場 <span class="en">Game over</span></span>' :
-      '<span class="who"><span class="sw" style="--c:' + COL[k] + '"></span>' + esc(st.names[k] || ZH[k] + '色') + ' <span class="en">' + (st.names[k] ? '' : EN[k]) + '</span></span>' +
-      (st.phase === 'roll' ? '<span class="phase">擲骰 · Roll</span>' : '<span class="phase">揀飛機 · Pick a plane</span>');
+      '<span class="who"><span class="sw" style="--c:' + COL[k] + '"></span>' + (isAI(k) ? '🤖 ' : '') + esc(st.names[k] || ZH[k] + '色') + ' <span class="en">' + (st.names[k] ? '' : EN[k]) + '</span></span>' +
+      (isAI(k) ? '<span class="phase">' + AI_ZH[aiOf(k)] + '諗緊… · ' + AI_EN[aiOf(k)] + '</span>' :
+      st.phase === 'roll' ? '<span class="phase">擲骰 · Roll</span>' : '<span class="phase">揀飛機 · Pick a plane</span>');
     $('turnA').innerHTML = who; $('turnB').innerHTML = who;
     ['diceA', 'diceB'].forEach(function (id) {
       var d = $(id); d.style.setProperty('--c', k == null ? '#999' : COL[k]);
-      d.classList.toggle('ready', !over && !busy && st.phase === 'roll');
+      d.classList.toggle('ready', !over && !busy && st.phase === 'roll' && !isAI(k));
       d.classList.toggle('off', over || st.phase !== 'roll');
     });
     if (st.roll) setDice(st.roll);
@@ -727,7 +740,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       pl.forEach(function (p) { if (p === AC.HANGAR) hang++; else if (p === AC.FINISH) home++; else fly++; far += Math.max(0, p); });
       var place = st.places.indexOf(c);
       return '<div class="ps' + (c === k ? ' cur' : '') + (place >= 0 ? ' out' : '') + '" style="--c:' + COL[c] + '">' +
-        '<span class="sw"></span><b>' + (place >= 0 ? ['🥇', '🥈', '🥉', '4.'][place] + ' ' : '') + esc(st.names[c] || ZH[c] + '色') + '</b>' +
+        '<span class="sw"></span><b>' + (place >= 0 ? ['🥇', '🥈', '🥉', '4.'][place] + ' ' : '') + (isAI(c) ? '🤖 ' : '') + esc(st.names[c] || ZH[c] + '色') + '</b>' + (isAI(c) ? '<span class="cpu">' + (aiOf(c) === 'hard' ? '進階' : '簡單') + '</span>' : '') +
         '<span class="cnt">機場 <em>' + hang + '</em> · 飛緊 <em>' + fly + '</em> · 到咗 <em>' + home + '</em></span>' +
         '<span class="bar" title="進度"><i style="width:' + Math.round(far / (AC.FINISH * 4) * 100) + '%"></i></span></div>';
     }).join('');
@@ -737,6 +750,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   }
   var lastMsg = '';
   function msgText() {
+    if (st.phase === 'move' && isAI(AC.current(st))) return '電腦擲到 ' + st.roll + ' 點，揀緊飛機 <span class="en">Computer rolled ' + st.roll + ', choosing a plane.</span>';
     if (st.phase === 'move') return '擲到 ' + st.roll + ' 點，撳一架閃緊嘅飛機 <span class="en">Rolled ' + st.roll + '. Tap a flashing plane.</span>';
     return lastMsg;
   }
@@ -844,6 +858,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   var hints = {};
   function hint(id, max) { hints[id] = hints[id] || 0; if (hints[id] >= max) return []; hints[id]++; return [id]; }
   function turnKeys(k) {
+    if (isAI(k)) return ['cpuTurn' + k];
     var keys = ['turn' + k];
     var allHangar = st.planes[k].every(function (p) { return p === AC.HANGAR || p === AC.FINISH; });
     if (allHangar) keys = keys.concat(hint(st.rules.evenTakeoff ? 'evenHint' : 'sixHint', 6));
@@ -875,8 +890,9 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     do { crypto.getRandomValues(a); } while (a[0] >= 4294967292); // 4294967292 = 6 * 715827882
     return 1 + (a[0] % 6);
   }
-  function rollDice() {
+  function rollDice(fromAI) {
     if (busy || !st || st.phase !== 'roll') return;
+    if (isAI(AC.current(st)) && fromAI !== true) return;
     unlockAudio(); stopVoice(); clearTimers();
     busy = true;
     hist.push(AC.clone(st)); if (hist.length > 300) hist.shift();
@@ -893,6 +909,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       if (ev.type === 'move') {
         lastMsg = '';
         busy = false; render(); saveGame();
+        if (isAI(k)) { say(keys); return; }
         var spots = {}; ev.movable.forEach(function (i) { spots[st.planes[k][i]] = i; });
         var only = Object.keys(spots);
         if (prefs.auto && only.length === 1) { say(keys.concat(hint('autoMove', 2))); later(function () { if (st.phase === 'move' && !busy) doMove(ev.movable[0]); }, 1100); }
@@ -949,8 +966,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         if (v.key === 'takeoff') tone(660, 0.18, 'triangle', 0.06);
         if (v.knock) {
           tone(160, 0.35, 'sawtooth', 0.06); v.knock.forEach(function (o) { flash(o[0], old.planes[o[0]][o[1]]); });
-          var hitCols = []; v.knock.forEach(function (o) { if (hitCols.indexOf('hit' + o[0]) < 0) hitCols.push('hit' + o[0]); });
-          say([v.key].concat(hitCols));
+          var hitCols = [], hitHuman = false; v.knock.forEach(function (o) { if (hitCols.indexOf('hit' + o[0]) < 0) hitCols.push('hit' + o[0]); if (!isAI(o[0])) hitHuman = true; });
+          say([v.key].concat(hitCols, isAI(k) && hitHuman ? hint('cpuKnockYou', 2) : []));
         } else say([v.key]);
       });
       if (n >= segs.length) return finish();
@@ -984,9 +1001,9 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
         if (np >= AC.HOME_START && np < AC.FINISH) {
           if (old.planes[k][i] < AC.HOME_START) keys.push('homeLane');
           keys.push('need' + (AC.FINISH - np));
-          if (st.rules.exactFinish) keys = keys.concat(hint('exactHint', 2));
+          if (st.rules.exactFinish && !isAI(k)) keys = keys.concat(hint('exactHint', 2));
         } else if (np === AC.LOOP_END) keys.push('need6');
-        else if (np >= 1 && np < AC.LOOP_END) {
+        else if (np >= 1 && np < AC.LOOP_END && !isAI(k)) {
           if (st.planes[k].some(function (q, j) { return j !== i && q === np; })) keys = keys.concat(hint('stack', 3));
           else if (inDanger(k, np)) keys = keys.concat(hint('danger', 4));
         }
@@ -1001,7 +1018,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       if (st.phase === 'over') keys.push('gameover');
       else if (AC.current(st) === k && st.phase === 'roll') {
         keys.push('again'); lastMsg = '擲到 6，再擲多次 <span class="en">A 6, roll again</span>';
-        if (st.sixes === 2 && st.rules.sixPenalty !== 'off') keys = keys.concat(hint('twoSixes', 3));
+        if (st.sixes === 2 && st.rules.sixPenalty !== 'off' && !isAI(k)) keys = keys.concat(hint('twoSixes', 3));
       }
       else keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
@@ -1020,7 +1037,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     var g = e.target.closest ? e.target.closest('[data-i]') : null;
     if (!g || busy || !st || st.phase !== 'move') return;
     var k = +g.getAttribute('data-k'), i = +g.getAttribute('data-i');
-    if (k !== AC.current(st) || AC.movable(st, st.roll).indexOf(i) < 0) return;
+    if (k !== AC.current(st) || isAI(k) || AC.movable(st, st.roll).indexOf(i) < 0) return;
     e.preventDefault();
     doMove(i);
   }
@@ -1028,9 +1045,80 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   function undo() {
     if (busy || !hist.length) return;
     clearTimers(); stopVoice(); layFx.innerHTML = '';
-    st = hist.pop(); lastMsg = '已復原 <span class="en">Undone</span>';
+    st = hist.pop();
+    while (hist.length && isAI(AC.current(st))) st = hist.pop(); // skip back over computer turns
+    lastMsg = '已復原 <span class="en">Undone</span>';
     render(); saveGame();
     say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st)) : []));
+  }
+
+  // ---------- computer players ----------
+  // easy: picks any plane that can move. advanced: tries every choice and scores what happens.
+  function enemyBehind(s, k, p) { // enemy planes that could reach loop square p with one roll
+    if (p < 1 || p > AC.LOOP_END) return 0;
+    var me = AC.loopIndex(k, p), n = 0;
+    s.order.forEach(function (o) {
+      if (o === k || s.places.indexOf(o) >= 0) return;
+      s.planes[o].forEach(function (q) {
+        if (q < 1 || q > AC.LOOP_END) return;
+        var d = (me - AC.loopIndex(o, q) + 52) % 52;
+        if (d >= 1 && d <= 6 && q + d <= AC.LOOP_END) n++;
+      });
+    });
+    return n;
+  }
+  function aiScore(s, k, i) {
+    var res; try { res = AC.move(s, i); } catch (e) { return -1e9; }
+    var ns = res.state, p0 = s.planes[k][i], p1 = ns.planes[k][i], sc = 0;
+    s.order.forEach(function (o) {
+      if (o === k) return;
+      s.planes[o].forEach(function (q, j) { if (q !== AC.HANGAR && ns.planes[o][j] === AC.HANGAR) sc += 55 + q * 0.8; });
+    });
+    if (p0 !== AC.HANGAR && p1 === AC.HANGAR) sc -= 70 + p0; // bounced back home
+    if (p0 === AC.HANGAR) {
+      var out = s.planes[k].filter(function (q) { return q !== AC.HANGAR && q !== AC.FINISH; }).length;
+      sc += out === 0 ? 40 : out === 1 ? 22 : 10;
+    } else if (p1 !== AC.HANGAR) sc += (p1 - p0) * 1.1;
+    if (p1 === AC.FINISH) sc += 45;
+    if (p0 < AC.HOME_START && p1 >= AC.HOME_START && p1 < AC.FINISH) sc += 18; // safe in the home lane
+    if (p0 >= AC.HOME_START && p0 < AC.FINISH && p1 < p0) sc -= 12; // bounced back in the lane
+    var riskAfter = enemyBehind(ns, k, p1), riskBefore = p0 >= 1 && p0 <= AC.LOOP_END ? enemyBehind(s, k, p0) : 0;
+    sc -= Math.min(riskAfter, 2) * (14 + Math.max(0, p1) * 0.45);
+    sc += Math.min(riskBefore, 2) * (10 + Math.max(0, p0) * 0.35);
+    if (p1 >= 1 && p1 <= AC.LOOP_END && ns.planes[k].some(function (q, j) { return j !== i && q === p1; })) sc += 6; // stacked with own plane
+    return sc;
+  }
+  function aiChoose(k) {
+    var mv = AC.movable(st, st.roll);
+    if (!mv.length) return null;
+    if (aiOf(k) !== 'hard') {
+      // easy: random, with only a small lean to taking off
+      var hang = mv.filter(function (i) { return st.planes[k][i] === AC.HANGAR; });
+      if (hang.length && Math.random() < 0.4) return hang[0];
+      return mv[Math.floor(Math.random() * mv.length)];
+    }
+    var best = mv[0], bs = -1e9;
+    mv.forEach(function (i) { var v = aiScore(st, k, i) + Math.random() * 0.5; if (v > bs) { bs = v; best = i; } });
+    return best;
+  }
+  // wait a little, and for the voice to finish (up to a few seconds), so people can follow the computer
+  function aiWait(fn, ms) {
+    var t0 = Date.now();
+    (function check() { if ((vBusy || vq.length) && Date.now() - t0 < ms + 3500) later(check, 200); else fn(); })();
+  }
+  function aiTick() {
+    if (!st || st.phase === 'over' || busy || aiPending) return;
+    var k = AC.current(st);
+    if (!isAI(k) || document.querySelector('dialog[open]')) return;
+    aiPending = true;
+    later(function () {
+      aiWait(function () {
+        aiPending = false;
+        if (!st || busy || st.phase === 'over' || AC.current(st) !== k || document.querySelector('dialog[open]')) return aiTick();
+        if (st.phase === 'roll') rollDice(true);
+        else if (st.phase === 'move') { var i = aiChoose(k); if (i != null) doMove(i); }
+      }, 0);
+    }, st.phase === 'roll' ? 700 : 1100);
   }
 
   // ---------- dialogs ----------
@@ -1051,7 +1139,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       var on = prefs.colours.indexOf(k) >= 0;
       var lab = document.createElement('label'); lab.className = 'pl' + (on ? ' on' : ''); lab.style.setProperty('--c', COL[k]);
       lab.innerHTML = '<input type="checkbox" data-col="' + k + '"' + (on ? ' checked' : '') + '><b style="color:' + DARK[k] + '">' + ZH[k] + '</b>' +
-        '<input type="text" maxlength="12" data-name="' + k + '" placeholder="' + ZH[k] + '色 ' + EN[k] + '" value="' + esc(prefs.names[k] || '') + '">';
+        '<input type="text" maxlength="12" data-name="' + k + '" placeholder="' + ZH[k] + '色 ' + EN[k] + '" value="' + esc(prefs.names[k] || '') + '">' +
+        '<select data-ai="' + k + '" aria-label="邊個玩 Who plays">' + [['', '🙂 人 Person'], ['easy', '🤖 電腦·簡單 Easy'], ['hard', '🤖 電腦·進階 Advanced']].map(function (o) { return '<option value="' + o[0] + '"' + ((prefs.ai || [])[k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
       lab.querySelector('input[type=checkbox]').addEventListener('change', function (e) { lab.classList.toggle('on', e.target.checked); });
       pl.appendChild(lab);
     });
@@ -1071,19 +1160,23 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     $('setupErr').textContent = '';
   }
   function readSetup() {
-    var cols = [], names = ['', '', '', ''], rules = {};
+    var cols = [], names = ['', '', '', ''], rules = {}, ai = ['', '', '', ''];
+    document.querySelectorAll('[data-ai]').forEach(function (x) { ai[+x.getAttribute('data-ai')] = x.value; });
     document.querySelectorAll('[data-col]').forEach(function (cb) { if (cb.checked) cols.push(+cb.getAttribute('data-col')); });
     document.querySelectorAll('[data-name]').forEach(function (t) { names[+t.getAttribute('data-name')] = t.value.trim(); });
     document.querySelectorAll('[data-rule]').forEach(function (x) { rules[x.getAttribute('data-rule')] = x.tagName === 'SELECT' ? x.value : x.checked; });
     prefs.auto = $('optAuto').checked; prefs.sound = $('optSound').checked; prefs.lang = $('optLang').value;
-    return { cols: cols, names: names, rules: rules };
+    return { cols: cols, names: names, rules: rules, ai: ai };
   }
-  function startGame(cols, names, rules) {
+  function startGame(cols, names, rules, ai) {
     clearTimers(); stopVoice();
     st = AC.newGame(cols, names, rules); hist = []; lastMsg = ''; busy = false;
+    st.ai = [0, 1, 2, 3].map(function (c) { return cols.indexOf(c) >= 0 && ai && (ai[c] === 'easy' || ai[c] === 'hard') ? ai[c] : ''; });
     hints = {};
+    var intro = ['newGame'], lv = st.order.map(aiOf).filter(Boolean);
+    if (lv.length) { intro.push('cpuJoin'); if (lv.indexOf('easy') >= 0) intro.push('cpuEasy'); if (lv.indexOf('hard') >= 0) intro.push('cpuHard'); }
+    say(intro.concat(turnKeys(AC.current(st))));
     render(); saveGame();
-    say(['newGame'].concat(turnKeys(AC.current(st))));
   }
   function showSetup() { buildSetup(); if (!$('setup').open) $('setup').showModal(); }
   function buildRules() {
@@ -1130,16 +1223,16 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   $('rulesBtn').addEventListener('click', function () { buildRules(); $('rules').showModal(); });
   $('readRules').addEventListener('click', function () { unlockAudio(); stopVoice(); say(['intro']); });
   $('menuBtn').addEventListener('click', showSetup);
-  document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { stopVoice(); b.closest('dialog').close(); }); });
+  document.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', function () { stopVoice(); b.closest('dialog').close(); aiTick(); }); });
   $('resume').addEventListener('click', function () { readSetup(); savePrefs(); $('setup').close(); render(); });
   $('start').addEventListener('click', function () {
     unlockAudio();
     var s = readSetup();
     if (s.cols.length < 2) { $('setupErr').textContent = '最少揀兩種顏色 · Pick at least 2 colours'; return; }
-    prefs.colours = s.cols; prefs.names = s.names; prefs.rules = s.rules; savePrefs();
-    $('setup').close(); startGame(s.cols, s.names, s.rules);
+    prefs.colours = s.cols; prefs.names = s.names; prefs.rules = s.rules; prefs.ai = s.ai; savePrefs();
+    $('setup').close(); startGame(s.cols, s.names, s.rules, s.ai);
   });
-  $('again').addEventListener('click', function () { unlockAudio(); $('results').close(); startGame(st.order.slice(), st.names.slice(), st.rules); });
+  $('again').addEventListener('click', function () { unlockAudio(); $('results').close(); startGame(st.order.slice(), st.names.slice(), st.rules, (st.ai || []).slice()); });
   $('newSetup').addEventListener('click', function () { $('results').close(); showSetup(); });
   $('viewBoard').addEventListener('click', function () { $('results').close(); });
   $('setup').addEventListener('cancel', function (e) { if (!st) e.preventDefault(); });
