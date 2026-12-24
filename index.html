@@ -410,55 +410,97 @@ if (typeof module !== 'undefined') module.exports = AC;
 // 飛行棋 voice lines: key -> [Cantonese, English]. Also read by the voice-clip script builder.
 var AC_LINES = (function () {
   var ZH = ['黃', '藍', '綠', '紅'], EN = ['Yellow', 'Blue', 'Green', 'Red'];
+  // Voice v2 (24/12/2026): fewer, livelier lines. Ids that kept their old wording keep their old id;
+  // every new or reworded line has a new id (v2_...), so the recording run picks it up.
   var LINES = {
-    roll1: ['一點', 'One'], roll2: ['兩點', 'Two'], roll3: ['三點', 'Three'], roll4: ['四點', 'Four'], roll5: ['五點', 'Five'], roll6: ['六點', 'Six'],
-    takeoff: ['起飛！', 'Take off!'], again: ['擲到六，再擲多次', 'A six, roll again'],
-    jump: ['同色跳格，跳多四格', 'Your colour, jump four'], fly: ['飛越捷徑！', 'Shortcut flight!'],
-    knock: ['撞到敵機，返機場！', 'Knocked back to the hangar!'], flyknock: ['飛過虛線，擊落敵機！', 'Shot down under the dashed line!'],
-    bounce: ['撞正疊機，自己彈返機場', 'Hit a stack, bounced back home'],
-    penalty: ['連續三次六點，返機場', 'Three sixes in a row, back to the hangar'],
-    pass: ['冇飛機可以行', 'No plane can move'], needTakeoff: ['擲雙數先可以起飛', 'Roll an even number to take off'], need6: ['擲六先可以起飛', 'Roll a six to take off'],
-    home: ['一架飛機到咗終點', 'A plane is home'], overshoot: ['多咗，反彈返轉頭', 'Too far, bounce back'],
-    gameover: ['遊戲完結', 'Game over'], pick: ['撳一架閃緊嘅飛機', 'Tap a flashing plane'],
+    // rules and one-off guidance
     intro: ['飛行棋玩法。輪流擲骰。擲到雙數，可以將一架飛機由機場推去起飛點；擲到六點仲可以再擲多次，但連續三次六點就要罰返機場。踩中自己顏色嘅格，可以向前跳四格。踩中自己顏色嘅虛線格，就飛過對面，再跳四格。停喺敵機嗰格，就將佢撞返機場。同色飛機可以疊埋，單機撞敵方疊機，會自己彈返機場。最後要擲啱點數先入到終點，多咗就反彈。四架飛機最快全部返到終點就贏。',
-      'How to play aeroplane chess. Take turns to roll the dice. An even roll moves a plane from the hangar to the take-off square. A six rolls again, but three sixes in a row sends a plane back to the hangar. Land on your own colour and jump four squares. Land on your dashed shortcut and fly across, then jump four. Land on an opponent and send it back to its hangar. Your own planes can stack. A single plane that hits an opponent stack bounces back home. You need the exact roll to finish; extra steps bounce back. First to bring all four planes home wins.']
-  };
-  var MORE = {
+      'How to play aeroplane chess. Take turns to roll the dice. An even roll moves a plane from the hangar to the take-off square. A six rolls again, but three sixes in a row sends a plane back to the hangar. Land on your own colour and jump four squares. Land on your dashed shortcut and fly across, then jump four. Land on an opponent and send it back to its hangar. Your own planes can stack. A single plane that hits an opponent stack bounces back home. You need the exact roll to finish; extra steps bounce back. First to bring all four planes home wins.'],
+    newGame: ['新一局開始，祝大家玩得開心！', 'New game. Have fun!'],
+    cpuJoin: ['今局有電腦一齊玩', 'Computer players are joining this game'],
+    cpuEasy: ['電腦用簡單程度', 'The computer is on easy'],
+    cpuHard: ['電腦用進階程度，小心啲', 'The computer is on advanced, watch out'],
     tapDice: ['撳骰仔擲骰', 'Tap the dice to roll'],
     evenHint: ['擲到雙數就可以起飛', 'Roll an even number to take off'],
     sixHint: ['擲到六點就可以起飛', 'Roll a six to take off'],
+    needTakeoff: ['擲雙數先可以起飛', 'Roll an even number to take off'],
+    v2_six_takeoff: ['擲六先可以起飛', 'Roll a six to take off'],
+    pick: ['撳一架閃緊嘅飛機', 'Tap a flashing plane'],
     pickRoute: ['白色虛線就係飛機會行嘅路線。撳飛機，或者撳佢會到嘅位置', 'The white dotted line shows where it goes. Tap the plane, or the spot where it lands.'],
     choose2: ['有幾架飛機可以行，揀一架', 'More than one plane can move. Pick one.'],
     canTakeoff: ['可以派新飛機起飛，或者行跑道上面嘅飛機', 'Take off a new plane, or move one on the track.'],
     autoMove: ['得一架可以行，自動幫你行', 'Only one plane can move, so it goes by itself'],
-    stack: ['同自己飛機疊埋', 'Stacked with your own plane'],
-    homeLane: ['入咗自己顏色嘅直路', 'Into your home lane'],
-    need1: ['仲差一步到終點', 'One step from home'], need2: ['仲差兩步到終點', 'Two steps from home'], need3: ['仲差三步到終點', 'Three steps from home'],
-    need4: ['仲差四步到終點', 'Four steps from home'], need5: ['仲差五步到終點', 'Five steps from home'], need6: ['仲差六步到終點', 'Six steps from home'],
     exactHint: ['要擲啱啱好嘅點數先入到終點', 'You need the exact number to get home'],
-    twoSixes: ['已經連續兩次六點，第三次就要罰', 'Two sixes in a row. A third one is a penalty.'],
-    lastPlane: ['剩返最後一架飛機，加油！', 'Last plane to go, keep going!'],
     undone: ['已經復原上一步', 'Last move undone'],
-    newGame: ['新一局開始，祝大家玩得開心！', 'New game. Have fun!'],
     voiceOn: ['語音導航開咗', 'Voice guide on'],
     flip: ['棋盤轉咗方向', 'Board turned round'],
+    gameover: ['遊戲完結', 'Game over'],
     playAgain: ['多謝大家！想再玩就撳再玩一局', 'Thanks for playing! Tap Play again for another round.'],
-    niceKnock: ['好嘢！', 'Nice one!'],
+    // a six
+    again: ['擲到六，再擲多次', 'A six, roll again'],
+    v2_six_b: ['六點！再嚟一鋪', 'Six! Go again'],
+    v2_six_c: ['好嘢，六點，繼續擲', 'Nice, a six. Keep rolling'],
+    v2_twosix_a: ['連續兩個六喇，第三個就要罰', 'Two sixes in a row. A third one is a penalty'],
+    v2_twosix_b: ['小心，再擲多個六就要罰', 'Careful, one more six and you pay for it'],
+    penalty: ['連續三次六點，返機場', 'Three sixes in a row, back to the hangar'],
+    v2_pen_b: ['唔好彩，三連六，要罰返機場', 'Bad luck, three sixes, back to the hangar'],
+    // take-off, jumps, shortcut
+    takeoff: ['起飛！', 'Take off!'],
+    v2_to_b: ['出發！', 'Off we go!'],
+    v2_to_c: ['又一架起飛', 'Another plane takes off'],
+    jump: ['同色跳格，跳多四格', 'Your colour, jump four'],
+    v2_jump_b: ['跳！', 'Jump!'],
+    v2_jump_c: ['順風，一下跳四格', 'Tailwind, four squares in one go'],
+    fly: ['飛越捷徑！', 'Shortcut flight!'],
+    v2_fly_b: ['抄近路，飛過對面！', 'Shortcut, straight across!'],
+    v2_fly_c: ['捷徑！一嘢飛過去', 'Shortcut! Over it goes'],
+    // knocks
+    v2_knock_a: ['撞中！敵機返機場', 'Hit! That plane goes home'],
+    v2_knock_b: ['好嘢，撞走一架', 'Nice, knocked one out'],
+    v2_knock_c: ['中咗！返去機場排隊啦', 'Got it! Back to the hangar queue'],
+    flyknock: ['飛過虛線，擊落敵機！', 'Shot down under the dashed line!'],
+    v2_flyknock_b: ['空中攔截，擊落一架！', 'Intercepted mid-air!'],
+    cpuKnockYou: ['俾電腦撞返機場，報仇喇！', 'The computer knocked you back. Time for revenge!'],
+    v2_cpuhit_b: ['哎呀，俾電腦撞走咗', 'Oh no, the computer knocked you out'],
+    v2_cpuhit_c: ['電腦唔客氣喎，返機場先', 'The computer shows no mercy. Back to the hangar'],
+    bounce: ['撞正疊機，自己彈返機場', 'Hit a stack, bounced back home'],
+    v2_bounce_b: ['疊機太硬，彈返機場喇', 'That stack was too strong, bounced back'],
+    // getting home
+    v2_lane_a: ['入咗自己直路，安全喇', 'Into your home lane, safe now'],
+    v2_lane_b: ['轉入直路，就快到', 'Into the home lane, nearly there'],
+    v2_need1: ['仲差一步', 'Just one step to go'],
+    v2_need2: ['仲差兩步', 'Two steps to go'],
+    v2_need3: ['仲差三步', 'Three steps to go'],
+    overshoot: ['多咗，反彈返轉頭', 'Too far, bounce back'],
+    v2_over_b: ['差少少！要啱啱好先入到', 'So close! It has to be exact'],
+    home: ['一架飛機到咗終點', 'A plane is home'],
+    v2_home_b: ['平安降落！', 'Safe landing!'],
+    v2_home_c: ['又一架返到屋企', 'Another one home'],
+    lastPlane: ['剩返最後一架飛機，加油！', 'Last plane to go, keep going!'],
+    v2_last_b: ['最後一架喇，頂住！', 'Last one, hang in there!'],
     danger: ['小心，後面有敵機追緊', 'Careful, an enemy plane is close behind'],
-    cpuJoin: ['今局有電腦一齊玩', 'Computer players are joining this game'],
-    cpuEasy: ['電腦用簡單程度', 'The computer is on easy'],
-    cpuHard: ['電腦用進階程度，小心啲', 'The computer is on advanced, watch out'],
-    cpuKnockYou: ['俾電腦撞返機場，報仇喇！', 'The computer knocked you back. Time for revenge!']
+    v2_danger_b: ['後面有人追住你喎', 'Someone is right on your tail']
   };
-  for (var m in MORE) LINES[m] = MORE[m];
   for (var c = 0; c < 4; c++) {
     LINES['turn' + c] = ['輪到' + ZH[c] + '色', EN[c] + "'s turn"];
+    LINES['v2_turn' + c + '_b'] = [ZH[c] + '色，到你喇', EN[c] + ", you're up"];
+    LINES['v2_turn' + c + '_c'] = [ZH[c] + '色，擲啦', EN[c] + ', roll away'];
     LINES['fin' + c] = [ZH[c] + '色四架飛機全部到終點！', 'All ' + EN[c] + ' planes are home!'];
-    LINES['hit' + c] = [ZH[c] + '色飛機要返機場', EN[c] + ' plane goes back to the hangar'];
-    LINES['cpuTurn' + c] = ['輪到' + ZH[c] + '色電腦', EN[c] + ' computer\'s turn'];
   }
   ['第一名', '第二名', '第三名', '第四名'].forEach(function (z, n) { LINES['place' + (n + 1)] = [z, ['First place', 'Second place', 'Third place', 'Fourth place'][n]]; });
   return LINES;
+})();
+// groups of lines that say the same thing in different ways; the game picks one and avoids the last one used
+var AC_POOLS = (function () {
+  var P = {
+    six: ['again', 'v2_six_b', 'v2_six_c'], twoSixes: ['v2_twosix_a', 'v2_twosix_b'], penalty: ['penalty', 'v2_pen_b'],
+    takeoff: ['takeoff', 'v2_to_b', 'v2_to_c'], jump: ['jump', 'v2_jump_b', 'v2_jump_c'], fly: ['fly', 'v2_fly_b', 'v2_fly_c'],
+    knock: ['v2_knock_a', 'v2_knock_b', 'v2_knock_c'], flyknock: ['flyknock', 'v2_flyknock_b'], cpuHit: ['cpuKnockYou', 'v2_cpuhit_b', 'v2_cpuhit_c'],
+    bounce: ['bounce', 'v2_bounce_b'], lane: ['v2_lane_a', 'v2_lane_b'], overshoot: ['overshoot', 'v2_over_b'],
+    home: ['home', 'v2_home_b', 'v2_home_c'], lastPlane: ['lastPlane', 'v2_last_b'], danger: ['danger', 'v2_danger_b']
+  };
+  for (var c = 0; c < 4; c++) P['turn' + c] = ['turn' + c, 'v2_turn' + c + '_b', 'v2_turn' + c + '_c'];
+  return P;
 })();
 if (typeof module !== 'undefined') module.exports = AC_LINES;
 
@@ -861,12 +903,39 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   // hints that help at first but would nag later: say each at most `max` times a game
   var hints = {};
   function hint(id, max) { hints[id] = hints[id] || 0; if (hints[id] >= max) return []; hints[id]++; return [id]; }
-  function turnKeys(k) {
-    if (isAI(k)) return ['cpuTurn' + k];
-    var keys = ['turn' + k];
+  // say one line of a group, never the one used last time and not one heard in the last few lines
+  var poolLast = {}, recent = [], lastAt = {};
+  function pick(pool) {
+    var ids = AC_POOLS[pool] || [pool];
+    var c = ids.filter(function (id) { return id !== poolLast[pool] && recent.indexOf(id) < 0; });
+    if (!c.length) c = ids.filter(function (id) { return id !== poolLast[pool]; });
+    if (!c.length) c = ids;
+    var id = c[Math.floor(Math.random() * c.length)];
+    poolLast[pool] = id; recent.push(id); if (recent.length > 6) recent.shift();
+    return [id];
+  }
+  // for moments that happen a lot: speak only sometimes, and not again within `gap` moves
+  function sometimes(pool, chance, gap) {
+    if (Math.random() >= chance || st.moves - (lastAt[pool] == null ? -99 : lastAt[pool]) < gap) return [];
+    lastAt[pool] = st.moves; return pick(pool);
+  }
+  // whose turn: the glowing base and panel already show it, so a person's turn is named only every other turn
+  // (and always when forced); computer turns are never announced
+  var turnsQuiet = 9;
+  function turnKeys(k, force) {
+    if (isAI(k)) return [];
+    if (!force && turnsQuiet < 1) { turnsQuiet++; return []; }
+    turnsQuiet = 0;
+    var keys = pick('turn' + k);
     var allHangar = st.planes[k].every(function (p) { return p === AC.HANGAR || p === AC.FINISH; });
-    if (allHangar) keys = keys.concat(hint(st.rules.evenTakeoff ? 'evenHint' : 'sixHint', 6));
-    else keys = keys.concat(hint('tapDice', 3));
+    if (allHangar) keys = keys.concat(hint(st.rules.evenTakeoff ? 'evenHint' : 'sixHint', 3));
+    else keys = keys.concat(hint('tapDice', 2));
+    return keys;
+  }
+  function sixKeys(k) {
+    if (isAI(k)) return [];
+    var keys = pick('six');
+    if (st.sixes === 2 && st.rules.sixPenalty !== 'off') keys = keys.concat(pick('twoSixes'));
     return keys;
   }
   // after a move: is the moved plane within reach (1-6 squares) of an enemy plane behind it?
@@ -909,32 +978,32 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       setDice(value);
       var k = AC.current(st), res = AC.roll(st, value);
       st = res.state;
-      var ev = res.event, keys = ['roll' + value];
+      var ev = res.event, keys = []; // the dice shows the number, so it isn't read out
       if (ev.type === 'move') {
         lastMsg = '';
         busy = false; render(); saveGame();
-        if (isAI(k)) { say(keys); return; }
+        if (isAI(k)) return;
         var spots = {}; ev.movable.forEach(function (i) { spots[st.planes[k][i]] = i; });
         var only = Object.keys(spots);
-        if (prefs.auto && only.length === 1) { say(keys.concat(hint('autoMove', 2))); later(function () { if (st.phase === 'move' && !busy) doMove(ev.movable[0]); }, 1100); }
+        if (prefs.auto && only.length === 1) { say(keys.concat(hint('autoMove', 1))); later(function () { if (st.phase === 'move' && !busy) doMove(ev.movable[0]); }, 1100); }
         else {
-          var extra = only.length === 1 ? hint('pick', 3) : only.indexOf(String(AC.HANGAR)) >= 0 ? hint('canTakeoff', 3) : hint('choose2', 3);
+          var extra = only.length === 1 ? hint('pick', 2) : only.indexOf(String(AC.HANGAR)) >= 0 ? hint('canTakeoff', 2) : hint('choose2', 2);
           say(keys.concat(extra, hint('pickRoute', 2)));
         }
         return;
       }
       if (ev.type === 'pass') {
-        var takeKey = st.rules.evenTakeoff ? 'needTakeoff' : 'need6';
+        var takeKey = st.rules.evenTakeoff ? 'needTakeoff' : 'v2_six_takeoff';
         var allHome = st.planes[k].every(function (p) { return p === AC.HANGAR || p === AC.FINISH; });
         lastMsg = who(k) + '擲到 ' + value + ' 點，' + (allHome ? (st.rules.evenTakeoff ? '要雙數先起飛' : '要 6 點先起飛') : '冇飛機可以行') +
           ' <span class="en">' + whoEn(k) + ' rolled ' + value + '. ' + (allHome ? (st.rules.evenTakeoff ? 'Even roll needed to take off.' : 'A 6 is needed to take off.') : 'No plane can move.') + '</span>';
-        keys.push(allHome ? takeKey : 'pass');
+        if (allHome && !isAI(k)) keys = keys.concat(hint(takeKey, 3));
         toast((st.names[k] || ZH[k] + '色') + ' 擲到 ' + value + ' 點', allHome ? (st.rules.evenTakeoff ? '要雙數先起飛 · Even roll to take off' : '要 6 點先起飛 · Need a 6') : '冇得行 · No move');
       } else if (ev.type === 'penalty') {
         lastMsg = who(k) + '三次 6 點！' + (ev.planes.length ? '罰返機場' : '冇飛機要罰') + ' <span class="en">Three 6s! ' + (ev.planes.length ? 'Back to the hangar.' : 'Nothing to send back.') + '</span>';
-        keys.push('penalty'); toast('三次 6 點！', 'Three sixes! Back to the hangar'); tone(180, 0.4, 'sawtooth', 0.05);
+        keys = keys.concat(pick('penalty')); toast('三次 6 點！', 'Three sixes! Back to the hangar'); tone(180, 0.4, 'sawtooth', 0.05);
       }
-      if (st.phase === 'roll' && AC.current(st) === k) { keys.push('again'); if (st.sixes === 2 && st.rules.sixPenalty !== 'off') keys = keys.concat(hint('twoSixes', 3)); }
+      if (st.phase === 'roll' && AC.current(st) === k) keys = keys.concat(sixKeys(k));
       else if (st.phase !== 'over') keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
       later(function () { busy = false; render(); saveGame(); }, 450);
@@ -967,12 +1036,18 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     function nextSeg() {
       voiceAt.forEach(function (v) {
         if (v.seg !== n) return;
-        if (v.key === 'takeoff') tone(660, 0.18, 'triangle', 0.06);
-        if (v.knock) {
+        var me = !isAI(k);
+        if (v.key === 'takeoff') { tone(660, 0.18, 'triangle', 0.06); if (me) say(sometimes('takeoff', 0.7, 0)); }
+        else if (v.knock) {
           tone(160, 0.35, 'sawtooth', 0.06); v.knock.forEach(function (o) { flash(o[0], old.planes[o[0]][o[1]]); });
-          var hitCols = [], hitHuman = false; v.knock.forEach(function (o) { if (hitCols.indexOf('hit' + o[0]) < 0) hitCols.push('hit' + o[0]); if (!isAI(o[0])) hitHuman = true; });
-          say([v.key].concat(hitCols, isAI(k) && hitHuman ? hint('cpuKnockYou', 2) : []));
-        } else say([v.key]);
+          var hitHuman = v.knock.some(function (o) { return !isAI(o[0]); });
+          // a person knocking anyone, or a computer knocking a person, is worth a word; computer against computer is not
+          if (me) say(pick(v.key === 'flyknock' ? 'flyknock' : 'knock'));
+          else if (hitHuman) say(pick(v.key === 'flyknock' ? 'flyknock' : 'cpuHit'));
+        }
+        else if (v.key === 'jump') { if (me) say(sometimes('jump', 0.5, 2)); }
+        else if (v.key === 'fly') say(me ? pick('fly') : sometimes('fly', 0.4, 3));
+        else if (v.key === 'bounce') say(me ? pick('bounce') : sometimes('bounce', 0.5, 2));
       });
       if (n >= segs.length) return finish();
       var sg = segs[n++], d = DUR[sg.kind] || 170, t0 = null;
@@ -995,22 +1070,18 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       st = res.state;
       var keys = [], last = res.trace.filter(function (f) { return f.kind; }).pop();
       var steps = res.trace.filter(function (f) { return f.kind === 'step'; });
-      if (steps.length > 1 && steps[steps.length - 1].pos < steps[steps.length - 2].pos) keys.push('overshoot');
+      var me = !isAI(k), np = st.planes[k][i];
+      if (me && steps.length > 1 && steps[steps.length - 1].pos < steps[steps.length - 2].pos) keys = keys.concat(pick('overshoot'));
       if (last && last.pos === AC.FINISH) {
-        keys.push('home'); tone(990, 0.25, 'triangle', 0.06);
+        tone(990, 0.25, 'triangle', 0.06);
         var left = st.planes[k].filter(function (q) { return q !== AC.FINISH; }).length;
-        if (left === 1) keys.push('lastPlane');
-      } else {
-        var np = st.planes[k][i];
-        if (np >= AC.HOME_START && np < AC.FINISH) {
-          if (old.planes[k][i] < AC.HOME_START) keys.push('homeLane');
-          keys.push('need' + (AC.FINISH - np));
-          if (st.rules.exactFinish && !isAI(k)) keys = keys.concat(hint('exactHint', 2));
-        } else if (np === AC.LOOP_END) keys.push('need6');
-        else if (np >= 1 && np < AC.LOOP_END && !isAI(k)) {
-          if (st.planes[k].some(function (q, j) { return j !== i && q === np; })) keys = keys.concat(hint('stack', 3));
-          else if (inDanger(k, np)) keys = keys.concat(hint('danger', 4));
-        }
+        if (me && left > 0) keys = keys.concat(pick('home'), left === 1 ? pick('lastPlane') : []);
+      } else if (me && np >= AC.HOME_START && np < AC.FINISH) {
+        if (old.planes[k][i] < AC.HOME_START) keys = keys.concat(sometimes('lane', 0.6, 0));
+        if (AC.FINISH - np <= 3) keys.push('v2_need' + (AC.FINISH - np));
+        if (st.rules.exactFinish) keys = keys.concat(hint('exactHint', 1));
+      } else if (me && np >= 1 && np <= AC.LOOP_END && last && last.pos === np && inDanger(k, np)) {
+        keys = keys.concat(sometimes('danger', 0.5, 3));
       }
       lastMsg = '';
       if (st.places.length > before) {
@@ -1021,8 +1092,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
       }
       if (st.phase === 'over') keys.push('gameover');
       else if (AC.current(st) === k && st.phase === 'roll') {
-        keys.push('again'); lastMsg = '擲到 6，再擲多次 <span class="en">A 6, roll again</span>';
-        if (st.sixes === 2 && st.rules.sixPenalty !== 'off' && !isAI(k)) keys = keys.concat(hint('twoSixes', 3));
+        lastMsg = '擲到 6，再擲多次 <span class="en">A 6, roll again</span>';
+        keys = keys.concat(sixKeys(k));
       }
       else keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
@@ -1053,7 +1124,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     while (hist.length && isAI(AC.current(st))) st = hist.pop(); // skip back over computer turns
     lastMsg = '已復原 <span class="en">Undone</span>';
     render(); saveGame();
-    say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st)) : []));
+    say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st), true) : []));
   }
 
   // ---------- computer players ----------
@@ -1179,7 +1250,8 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
     hints = {};
     var intro = ['newGame'], lv = st.order.map(aiOf).filter(Boolean);
     if (lv.length) { intro.push('cpuJoin'); if (lv.indexOf('easy') >= 0) intro.push('cpuEasy'); if (lv.indexOf('hard') >= 0) intro.push('cpuHard'); }
-    say(intro.concat(turnKeys(AC.current(st))));
+    poolLast = {}; recent = []; lastAt = {}; turnsQuiet = 9;
+    say(intro.concat(turnKeys(AC.current(st), true)));
     render(); saveGame();
   }
   function showSetup() { buildSetup(); if (!$('setup').open) $('setup').showModal(); }
@@ -1221,7 +1293,7 @@ if (typeof module !== 'undefined') module.exports = AC_LINES;
   $('mute').addEventListener('click', function () {
     unlockAudio();
     if (prefs.lang === 'off') { prefs.lang = 'yue'; prefs.mute = false; } else prefs.mute = !prefs.mute;
-    if (prefs.mute) stopVoice(); else { stopVoice(); say(['voiceOn'].concat(st && st.phase === 'roll' ? turnKeys(AC.current(st)) : [])); }
+    if (prefs.mute) stopVoice(); else { stopVoice(); say(['voiceOn'].concat(st && st.phase === 'roll' ? turnKeys(AC.current(st), true) : [])); }
     savePrefs(); renderPanels();
   });
   $('rulesBtn').addEventListener('click', function () { buildRules(); $('rules').showModal(); });
