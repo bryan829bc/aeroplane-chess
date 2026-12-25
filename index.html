@@ -175,6 +175,7 @@ details.rvp summary { font-size: 17px; cursor: pointer; } details.rvp summary sm
   <label class="opt"><span>語音導航<small>Voice guide</small><select id="optLang"><option value="yue">廣東話 Cantonese</option><option value="en">English</option><option value="both">兩樣都講 Both</option><option value="off">關 Off</option></select></span></label>
   <label class="opt"><input type="checkbox" id="optAuto"><span>得一個揀擇就自動行<small>Move by itself when only one plane can move</small></span></label>
   <label class="opt"><input type="checkbox" id="optSound"><span>聲效<small>Sound</small></span></label>
+  <div id="logToggle"></div>
   <div class="err" id="setupErr"></div>
   <div class="row"><button id="resume">繼續呢局<small>Back to game</small></button><button id="start" class="primary">開始新局<small>Start new game</small></button></div>
 </dialog>
@@ -189,6 +190,8 @@ details.rvp summary { font-size: 17px; cursor: pointer; } details.rvp summary sm
   <h2>🏁 完場 <small>Game over</small></h2>
   <ol id="resultList"></ol>
   <p class="hint">總共 <span id="moveCount"></span> 步 · moves in total</p>
+  <div id="talkBox"></div>
+  <div id="logPanel"></div>
   <div class="row"><button id="reviewBtn">📊 回顧<small>Review</small></button><button id="viewBoard">睇棋盤<small>See the board</small></button><button id="newSetup">新設定<small>New setup</small></button><button id="again" class="primary">再玩一局<small>Play again</small></button></div>
 </dialog>
 
@@ -756,6 +759,212 @@ var AC_REVIEW = (function () {
 if (typeof module !== 'undefined') module.exports = AC_REVIEW;
 </script>
 <script>
+// Game record sender, shared by the iPad games (same file in every game; do not edit per game).
+// It hands one finished game to the score Sheet. It never blocks or breaks play: every call is safe to make,
+// everything is wrapped, and nothing is awaited by the game. With no address set, it does nothing and shows nothing.
+//   GameLog.begin(game)      -> {id, t0}  keep this inside the saved game when a new game starts
+//   GameLog.record(...)      used by each game's own gameRecord() function to put a record together
+//   GameLog.talk(el, record, label)  draws the discussion list (turning point, best and costly moves, questions)
+//   GameLog.finish(record)   send (or, if the same game ended differently after an undo, correct) a finished game
+//   GameLog.drop(id)         "don't count this game": forget it here, and take it off the Sheet if already sent
+//   GameLog.toggle(el)       puts the on/off tick box in the setup screen
+//   GameLog.panel(el, id)    puts the status line and the "don't count" button in the results screen
+(function (root) {
+  'use strict';
+  // The address the Sheet's script gives after it is connected. It is public by nature, so it is not a secret:
+  // records from a device its owner has not ticked in the Sheet are held apart and never counted.
+  var URL_ = '';
+  var Q = 'gamelog-queue-v1', D = 'gamelog-done-v1', DEV = 'gamelog-device-v1', ON = 'gamelog-on-v1';
+  var MAXQ = 200, MAXDONE = 400, MAXBYTES = 18000, TIMEOUT = 25000, WAITS = [15, 60, 300, 1800];
+  var busy = false, fails = 0, timer = null, panels = [], cfg = { url: URL_ };
+
+  function safe(f) { return function () { try { return f.apply(null, arguments); } catch (e) { try { console.warn('gamelog', e); } catch (x) {} } }; }
+  function get(k, d) { try { var v = JSON.parse(root.localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function put(k, v) { try { root.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function rnd(n) {
+    var a = new Uint8Array(n), s = '';
+    if (root.crypto && root.crypto.getRandomValues) root.crypto.getRandomValues(a); else for (var i = 0; i < n; i++) a[i] = Math.random() * 256;
+    for (i = 0; i < n; i++) s += (a[i] % 36).toString(36);
+    return s;
+  }
+  function device() { var d = get(DEV, ''); if (!/^[a-z0-9]{24}$/.test(d)) { d = rnd(24); put(DEV, d); } return d; }
+  function kind() {
+    var u = (root.navigator && root.navigator.userAgent) || '', t = (root.navigator && root.navigator.maxTouchPoints) || 0;
+    return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && t > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? 'Mac' : /Windows/.test(u) ? 'PC' : '其他';
+  }
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function ready() { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(cfg.url) || (cfg.test && !!cfg.url); }
+  function isOn() { return get(ON, true) !== false; }
+  function queue() { var q = get(Q, []); return Array.isArray(q) ? q : []; }
+  function done() { var d = get(D, {}); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; }
+  function saveDone(d) {
+    var k = Object.keys(d); if (k.length > MAXDONE) { k.sort(function (a, b) { return (d[a].t || 0) - (d[b].t || 0); }).slice(0, k.length - MAXDONE).forEach(function (x) { delete d[x]; }); }
+    put(D, d);
+  }
+
+  function begin(game) { return { id: String(game || 'game').slice(0, 24) + '-' + Date.now().toString(36) + '-' + rnd(8), t0: Date.now() }; }
+
+  // Names a game fills in by itself ("玩家1", a colour, a seat number) are nobody: send them blank.
+  function person(v) { v = String(v == null ? '' : v).trim(); return !v || /^(玩家|player|電腦|computer|cpu|p)\s*[\d一二三四五六七八九十]*$/i.test(v) || /^\d+\s*號?$/.test(v) || /^(紅|藍|綠|黃|紫|白|橙|黑|red|blue|green|yellow|purple|white|orange|black)色?$/i.test(v) ? '' : v.slice(0, 20); }
+  function record(game, gl, o) {
+    gl = gl || {};
+    // at most: 2 turning points, one best and one costly move a person, 3 questions
+    var left = { turn: 2, best: 8, cost: 8, ask: 3 }, talk = (o.talk || []).filter(function (x) { return x && x.t && left[x.k]-- > 0; });
+    if (talk.length > 18) { var keep = talk.filter(function (x) { return x.k === 'turn' || x.k === 'ask'; }), mv = talk.filter(function (x) { return x.k === 'best' || x.k === 'cost'; }).slice(0, 13); talk = keep.filter(function (x) { return x.k === 'turn'; }).concat(mv, keep.filter(function (x) { return x.k === 'ask'; })); }
+    return { gid: gl.id || '', game: game, t0: gl.t0 || 0, win: o.win, opt: String(o.opt || '').trim(), part: o.part ? 1 : 0, g: o.g || {},
+      players: o.players.map(function (p) { return { name: p.kind === 'human' ? person(p.name) : '', kind: p.kind, place: p.place, role: p.role, m: p.m || {} }; }),
+      talk: talk.map(function (x) { var y = { k: x.k, t: String(x.t).slice(0, 160) }; if (x.g) { y.g = 1; y.w = String(x.w || '').slice(0, 100); } return y; }) };
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // The discussion list for the results screen. Works with no internet and with recording off. label(i) gives seat i's name as the game shows it.
+  function talk(el, rec, label) {
+    if (!el) return; if (!rec || !rec.talk || !rec.talk.length) { el.innerHTML = ''; return; }
+    var fill = function (t) { return esc(t).replace(/\{(\d+)\}/g, function (m, i) { return '<b>' + esc(label ? label(+i) : (rec.players[i] || {}).name || '玩家' + (+i + 1)) + '</b>'; }); };
+    var H = { turn: '轉捩點', best: '最好嗰步', cost: '最蝕嗰步', ask: '傾下' };
+    el.innerHTML = '<div style="' + CSS + '"><h3 style="margin:6px 0">💬 俾大家傾</h3>' + ['turn', 'best', 'cost', 'ask'].map(function (k) {
+      var L = rec.talk.filter(function (x) { return x.k === k; }); if (!L.length) return '';
+      return '<div style="margin:6px 0"><b>' + H[k] + '</b><ul style="margin:2px 0;padding-left:20px">' + L.map(function (x) { return '<li>' + (x.g ? '（推測）' : '') + fill(x.t) + (x.g && x.w ? '<br><small>原因：' + fill(x.w) + '</small>' : '') + '</li>'; }).join('') + '</ul></div>';
+    }).join('') + '</div>';
+  }
+
+  function finish(rec) {
+    if (!ready() || !rec || !rec.gid || !isOn()) return;
+    var d = done(), old = d[rec.gid];
+    if (old && old.st === 'dropped') return;                    // the players chose not to count this one
+    if (!(rec.players || []).some(function (p) { return p && p.kind === 'human'; })) return; // computers only
+    rec = JSON.parse(JSON.stringify(rec)); rec.v = 1;
+    if (!rec.end) rec.end = old && old.end ? old.end : Date.now();
+    var body = Object.assign({}, rec); delete body.end; delete body.rev;
+    var h = hash(JSON.stringify(body));
+    if (old && old.h === h) return;                             // same game, same result: already queued or sent
+    rec.rev = old ? (old.rev || 1) + 1 : 1; rec.dev = device(); rec.kind = kind();
+    if (JSON.stringify(rec).length > MAXBYTES) return;
+    var q = queue().filter(function (x) { return x.gid !== rec.gid; });
+    q.push(rec); while (q.length > MAXQ) q.shift();
+    if (!put(Q, q)) return;                                     // no storage left: skip rather than disturb the game
+    d[rec.gid] = { h: h, rev: rec.rev, st: 'wait', t: Date.now(), end: rec.end }; saveDone(d);
+    paint(); later(0);
+  }
+
+  function drop(id) {
+    if (!id) return;
+    var d = done(), old = d[id], sent = old && old.st !== 'wait', inQ = queue().filter(function (x) { return x.gid === id; })[0];
+    var q = queue().filter(function (x) { return x.gid !== id; });
+    // it may have reached the Sheet (sent, or a send is under way right now): ask the Sheet to leave it out too
+    if (old && old.st !== 'dropped' && (sent || (inQ && inQ.tried) || old.rev > 1)) q.push({ v: 1, act: 'void', gid: id, dev: device(), rev: (old.rev || 1) + 1 });
+    put(Q, q);
+    d[id] = { st: 'dropped', t: Date.now(), rev: (old && old.rev || 0) + 1 }; saveDone(d);
+    paint(); later(0);
+  }
+
+  function later(sec) { if (timer) root.clearTimeout(timer); timer = root.setTimeout(safe(flush), sec * 1000 + 50); }
+  function settle(item, st, tips) { // take exactly this version off the queue; a newer one made meanwhile stays
+    put(Q, queue().filter(function (x) { return !(x.gid === item.gid && x.rev === item.rev && (x.act || '') === (item.act || '')); }));
+    var d = done(), o = d[item.gid]; if (o && o.st !== 'dropped' && o.rev === item.rev) {
+      o.st = st;
+      if (Array.isArray(tips) && tips.length) { for (var k in d) delete d[k].tips; o.tips = tips.slice(0, 10).map(function (x) { return String(x).slice(0, 200); }); } // only the latest game keeps them on the device
+      saveDone(d);
+    }
+  }
+  function flush() {
+    if (busy || !ready() || !root.fetch) return;
+    var q = queue(); if (!q.length) return;
+    if (root.navigator && root.navigator.onLine === false) return; // the 'online' event starts it again
+    var item = q[0]; if (!item || !item.gid) { q.shift(); put(Q, q); return later(0); }
+    if (!item.tried) { item.tried = 1; put(Q, q); }
+    busy = true;
+    var ctl = root.AbortController ? new root.AbortController() : null, to = root.setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, TIMEOUT);
+    var send = Object.assign({}, item); delete send.tried;
+    var end = function (ok, retry) {
+      root.clearTimeout(to); busy = false;
+      if (ok) { fails = 0; if (queue().length) later(0); }
+      else if (retry) { later(WAITS[Math.min(fails, WAITS.length - 1)]); fails++; }
+      paint();
+    };
+    // text/plain keeps this a simple request, which is what a Google script can answer
+    root.fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(send), redirect: 'follow', credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(safe(function (a) {
+        if (a && a.ok) { settle(item, a.st === 'pending' ? 'pending' : 'sent', a.tips); end(true); }
+        else if (a && a.drop) { settle(item, 'refused'); end(true); }  // the Sheet will never take it: stop trying
+        else end(false, true);
+      }))
+      .catch(function () { end(false, true); });
+  }
+
+  // ---------- small bits of screen ----------
+  var CSS = 'font:inherit;font-size:15px;line-height:1.45;margin:10px 0;text-align:left';
+  function toggle(el) {
+    if (!el || !ready()) return;
+    el.innerHTML = '<label style="' + CSS + ';display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:22px;height:22px"><span>📊 記錄賽果同玩家數據 <small>Record results</small></span></label>';
+    var c = el.querySelector('input'); c.checked = isOn(); c.onchange = safe(function () { put(ON, c.checked); });
+  }
+  var TXT = { wait: '📊 呢局會記錄，等有網絡就自動送出', sent: '📊 呢局已經記錄', pending: '📊 呢局已經送出，等 Sheet 主人喺「裝置」頁剔呢部機', refused: '📊 呢局記錄唔到', dropped: '呢局唔會計入記錄' };
+  function draw(p) {
+    var o = done()[p.id]; if (!o) { p.el.innerHTML = ''; return; }
+    p.el.innerHTML = '<div style="' + CSS + ';display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>' + (TXT[o.st] || '') + '</span>' + (o.st === 'dropped' || o.st === 'refused' ? '' : '<button type="button" style="font:inherit;font-size:15px;padding:6px 14px">唔好計呢局</button>') + '</div>' +
+      (o.tips && o.st === 'sent' ? '<div style="' + CSS + '"><b>同平時比</b><ul style="margin:2px 0;padding-left:20px">' + o.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>' : '');
+    var b = p.el.querySelector('button'); if (b) b.onclick = safe(function (e) { if (e && e.stopPropagation) e.stopPropagation(); drop(p.id); });
+  }
+  function panel(el, id) { if (!el) return; panels = panels.filter(function (p) { return p.el !== el; }); el.innerHTML = ''; if (!ready() || !id) return; panels.push({ el: el, id: id }); draw(panels[panels.length - 1]); }
+  function paint() { panels.forEach(safe(draw)); }
+
+  root.GameLog = {
+    record: record, talk: safe(talk),
+    begin: function (g) { try { return begin(g); } catch (e) { return { id: '', t0: 0 }; } },
+    finish: safe(finish), drop: safe(drop), toggle: safe(toggle), panel: safe(panel), flush: safe(flush),
+    status: function (id) { try { var o = done()[id]; return o ? o.st : ''; } catch (e) { return ''; } },
+    pending: function () { return queue().length; }, ready: ready,
+    _test: function (url) { cfg.url = url; cfg.test = true; }, _busy: function () { return busy; }
+  };
+  if (root.addEventListener) {
+    root.addEventListener('online', safe(function () { fails = 0; later(1); }));
+    root.addEventListener('pageshow', safe(function () { later(3); }));
+    if (root.document) root.document.addEventListener('visibilitychange', safe(function () { if (!root.document.hidden) later(2); }));
+  }
+  later(4);
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// 飛行棋: turns a finished game into one record. Uses the game's own AC_REVIEW.build(log, state, {from}).
+function gameRecord(st, log, logFrom, gl) {
+  var R = AC_REVIEW.build(log, st, { from: logFrom || 0 }), T = [], ai = st.ai || [], seat = {}, whole = !logFrom && !R.empty;
+  st.order.forEach(function (c, i) { seat[c] = i; });
+  var S = function (c) { return '{' + seat[c] + '}'; }, people = st.order.filter(function (c) { return !ai[c]; });
+  if (whole) {
+    var lc = R.leadChanges, last = lc[lc.length - 1], top = R.turning.slice().sort(function (a, b) { return b.q - a.q; })[0];
+    if (last) T.push({ k: 'turn', t: '第 ' + last.n + ' 擲起 ' + S(last.k) + ' 行頭，之後冇再俾人追過（領先換過 ' + lc.length + ' 次）' });
+    if (top) T.push({ k: 'turn', t: '第 ' + top.n + ' 擲：' + (top.kind === 'kn' ? S(top.k) + ' 撞走 ' + S(top.o) + ' 一架行咗 ' + top.q + ' 格嘅飛機' : top.kind === 'pen' ? S(top.k) + ' 連擲三次 6 點，行咗 ' + top.q + ' 格嘅飛機要返機場' : S(top.k) + ' 行咗 ' + top.q + ' 格嘅飛機撞落疊機，彈返機場') });
+    people.forEach(function (c) {
+      var p = R.P[c], hit = p.made.slice().sort(function (a, b) { return b.q - a.q; })[0], j = p.judge[0];
+      if (hit && hit.q >= 5) T.push({ k: 'best', p: seat[c], t: '第 ' + hit.n + ' 擲，' + S(c) + ' 撞走 ' + S(hit.o) + ' 一架行咗 ' + hit.q + ' 格嘅飛機' });
+      if (j) {
+        var w = j.why === 'knock' ? '另一個揀法可以撞走 ' + S(j.best.kn[0][0]) + ' 一架行咗 ' + j.best.kn[0][1] + ' 格嘅飛機' : j.why === 'bounce' ? '揀咗嗰架撞落疊機彈返機場' : j.why === 'finish' ? '另一個揀法可以送一架入終點' : '揀咗嗰架停喺敵機六格之內，另一個揀法安全啲';
+        T.push({ k: 'cost', p: seat[c], t: '第 ' + j.n + ' 擲（' + j.v + ' 點），' + S(c) + ' 可能有更好嘅揀法' + (j.after ? '；揀咗嗰架之後第 ' + j.after.n + ' 擲俾 ' + S(j.after.by) + ' 撞走' : ''), g: 1, w: w });
+      } else {
+        var bad = p.taken.slice().sort(function (a, b) { return b.q - a.q; })[0];
+        if (bad && bad.q >= 10) T.push({ k: 'cost', p: seat[c], t: '第 ' + bad.n + ' 擲，' + S(c) + ' 一架行咗 ' + bad.q + ' 格嘅飛機俾 ' + S(bad.by) + ' 撞返機場' });
+      }
+    });
+    var risk = people.filter(function (c) { return R.P[c].judge.some(function (j) { return j.after; }); })[0];
+    if (risk != null) { var jr = R.P[risk].judge.filter(function (j) { return j.after; })[0]; T.push({ k: 'ask', t: '第 ' + jr.n + ' 擲 ' + S(risk) + ' 行咗去有危險嘅位，當時係搏快，定係冇留意後面有飛機？' }); }
+    var ms = people.slice().sort(function (a, b) { return R.P[b].missed.length - R.P[a].missed.length; })[0];
+    if (ms != null && R.P[ms].missed.length >= 2) T.push({ k: 'ask', t: S(ms) + ' 有 ' + R.P[ms].missed.length + ' 次可以撞人但冇撞。撞人好啲，定係自己行快啲好？' });
+    var tk = st.order.slice().sort(function (a, b) { return R.P[b].taken.length - R.P[a].taken.length; })[0], by = {};
+    if (R.P[tk].taken.length >= 3) { R.P[tk].taken.forEach(function (x) { by[x.by] = (by[x.by] || 0) + 1; }); var most = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; })[0]; T.push({ k: 'ask', t: S(tk) + ' 俾人撞咗 ' + R.P[tk].taken.length + ' 次，其中 ' + by[most] + ' 次係 ' + S(most) + '。係撞啱，定係專登？' }); }
+    if (!T.some(function (x) { return x.k === 'ask'; })) T.push({ k: 'ask', t: '如果由頭再嚟，你會早啲起飛多架，定係集中行一架先？' });
+  }
+  return GameLog.record('aeroplane-chess', gl, {
+    part: whole ? 0 : 1, g: { rolls: R.rolls },
+    players: st.order.map(function (c) {
+      var p = R.P[c];
+      return { name: (st.names || [])[c], kind: ai[c] || 'human', place: st.places.indexOf(c) + 1,
+        m: whole ? { rolls: p.rolls, sum: p.sum, six: p.sixes, wait: p.waits, hit: p.made.length, taken: p.taken.length, lost: p.lost, choice: p.choices, missed: p.missed.length, judge: p.ai ? null : p.judge.length } : {} };
+    }), talk: T
+  });
+}
+</script>
+<script>
 // 飛行棋 screen: board drawing, dice, taps, animation, voice guide, saving.
 (function () {
   'use strict';
@@ -772,7 +981,7 @@ if (typeof module !== 'undefined') module.exports = AC_REVIEW;
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS) || '{}')); } catch (e) {}
   var savePrefs = function () { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) {} };
   var st = null, hist = [], busy = false, flipped = false, timers = [];
-  var glog = [], logFrom = 0; // what happened this game, for the review at the end
+  var glog = [], logFrom = 0, endedHere = false; // what happened this game, for the review at the end
   var saveGame = function () { try { localStorage.setItem(SAVE, JSON.stringify({ st: st, hist: hist.slice(-150), flipped: flipped, log: glog, logFrom: logFrom })); } catch (e) {} };
   function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
   function clearTimers() { timers.forEach(clearTimeout); timers = []; aiPending = false; }
@@ -1379,7 +1588,7 @@ if (typeof module !== 'undefined') module.exports = AC_REVIEW;
       else keys = keys.concat(turnKeys(AC.current(st)));
       say(keys);
       busy = false; render(); saveGame();
-      if (st.phase === 'over') later(showResults, 1200);
+      if (st.phase === 'over') { endedHere = true; later(showResults, 1200); }
     }
     nextSeg();
   }
@@ -1514,6 +1723,7 @@ if (typeof module !== 'undefined') module.exports = AC_REVIEW;
     $('optAuto').checked = !!prefs.auto; $('optSound').checked = !!prefs.sound;
     $('optLang').value = prefs.lang || 'yue';
     $('resume').style.display = st && st.phase !== 'over' ? '' : 'none';
+    GameLog.toggle($('logToggle'));
     $('setupErr').textContent = '';
   }
   function readSetup() {
@@ -1529,6 +1739,7 @@ if (typeof module !== 'undefined') module.exports = AC_REVIEW;
     clearTimers(); stopVoice();
     st = AC.newGame(cols, names, rules); hist = []; lastMsg = ''; busy = false;
     glog = []; logFrom = 0; st.rn = 0; st.logLen = 0;
+    st.gl = GameLog.begin('aeroplane-chess'); endedHere = false;
     st.ai = [0, 1, 2, 3].map(function (c) { return cols.indexOf(c) >= 0 && ai && (ai[c] === 'easy' || ai[c] === 'hard') ? ai[c] : ''; });
     hints = {};
     var intro = ['newGame'], lv = st.order.map(aiOf).filter(Boolean);
@@ -1555,9 +1766,23 @@ if (typeof module !== 'undefined') module.exports = AC_REVIEW;
     items.push(['↶ 復原可以返轉頭；⟲ 轉向將棋盤轉 180 度俾對面嘅人睇。每一步都會自動儲存。', '↶ Undo goes back; ⟲ Flip turns the board round for the player opposite. Every move is saved by itself.']);
     $('rulesList').innerHTML = items.map(function (t) { return '<li>' + t[0] + '<span class="en">' + t[1] + '</span></li>'; }).join('');
   }
+  // the play database: send the finished game once, and show the talking points
+  function recordGame() {
+    $('talkBox').innerHTML = ''; $('logPanel').innerHTML = '';
+    if (/demo=/.test(location.hash) || st.phase !== 'over') return;
+    if (!st.gl) { if (!endedHere) return; st.gl = GameLog.begin('aeroplane-chess'); } // a game started on the old version
+    saveGame();
+    var rec = null; try { rec = gameRecord(st, glog, logFrom, st.gl); } catch (e) { console.warn(e); }
+    if (rec) {
+      GameLog.finish(rec);
+      GameLog.talk($('talkBox'), rec, function (i) { var c = st.order[i]; return st.names[c] || ZH[c] + '色'; });
+      GameLog.panel($('logPanel'), rec.gid);
+    }
+  }
   function showResults(quiet) {
     $('resultList').innerHTML = st.places.map(function (c, n) { return '<li>' + ['🥇', '🥈', '🥉', '4.'][n] + ' <span class="sw" style="--c:' + COL[c] + '"></span> ' + esc(st.names[c] || ZH[c] + '色 ' + EN[c]) + '</li>'; }).join('');
     $('moveCount').textContent = st.moves;
+    recordGame();
     if (!$('results').open) { $('results').showModal(); if (quiet !== true && !(quiet && quiet.type)) say(['playAgain']); }
   }
 
