@@ -502,13 +502,40 @@ var AC_LINES = (function () {
     lastPlane: ['剩返最後一架飛機，加油！', 'Last plane to go, keep going!'],
     v2_last_b: ['最後一架喇，頂住！', 'Last one, hang in there!'],
     danger: ['小心，後面有敵機追緊', 'Careful, an enemy plane is close behind'],
-    v2_danger_b: ['後面有人追住你喎', 'Someone is right on your tail']
+    v2_danger_b: ['後面有人追住你喎', 'Someone is right on your tail'],
+    // voice v3 (26/12/2026): more ways to say the moments that come up most
+    v3_six_d: ['六點，手氣唔錯！再擲多鋪', 'A six, lucky hand! One more roll'],
+    v3_six_e: ['擲到六！趁熱再嚟', 'A six! Strike while it\'s hot'],
+    v3_twosix_c: ['兩個六喇，下一鋪要小心', 'That\'s two sixes. Careful with the next one'],
+    v3_pen_c: ['三個六太多喇，要返機場重新嚟過', 'Three sixes is too many. Back to the hangar'],
+    v3_to_d: ['飛機出動！', 'Plane away!'],
+    v3_to_e: ['起飛喇，一路順風', 'Up it goes. Safe travels'],
+    v3_jump_d: ['踩中自己顏色，跳多四格', 'Your own colour, four more squares'],
+    v3_jump_e: ['再跳一段，好順', 'One more jump, smooth'],
+    v3_fly_d: ['飛捷徑，慳返好多步！', 'Shortcut! That saves a lot of steps'],
+    v3_knock_d: ['撞得好！', 'Good hit!'],
+    v3_knock_e: ['一嘢撞返佢落機場', 'Straight back to the hangar'],
+    v3_revenge_a: ['報仇成功！', 'Revenge!'],
+    v3_revenge_b: ['一報還一報！', 'Tit for tat!'],
+    v3_flyknock_c: ['飛過嗰陣順手擊落一架！', 'Shot one down on the way over!'],
+    v3_cpuhit_d: ['電腦撞咗你一架，下次撞返佢！', 'The computer got one of yours. Get it back next time!'],
+    v3_bounce_c: ['單機撞唔郁疊機，自己返機場', 'One plane can\'t knock a stack. Back home'],
+    v3_lane_c: ['入咗直路，冇人撞得到你喇', 'In the home lane. No one can touch you now'],
+    v3_over_c: ['行過咗龍，彈返出嚟', 'Overshot it, bounced back out'],
+    v3_home_d: ['到終點喇，做得好！', 'Home! Well done!'],
+    v3_home1_a: ['第一架返到屋企喇！', 'The first plane is home!'],
+    v3_home_e: ['又送一架返屋企', 'One more safely home'],
+    v3_last_c: ['仲有一架，就差少少', 'One plane left, almost there'],
+    v3_danger_c: ['停喺度有啲危險，後面有飛機', 'A risky spot, there is a plane behind'],
+    v3_to1_a: ['第一架飛機起飛！', 'The first plane takes off!']
   };
   for (var c = 0; c < 4; c++) {
     LINES['turn' + c] = ['輪到' + ZH[c] + '色', EN[c] + "'s turn"];
     LINES['v2_turn' + c + '_b'] = [ZH[c] + '色，到你喇', EN[c] + ", you're up"];
     LINES['v2_turn' + c + '_c'] = [ZH[c] + '色，擲啦', EN[c] + ', roll away'];
     LINES['fin' + c] = [ZH[c] + '色四架飛機全部到終點！', 'All ' + EN[c] + ' planes are home!'];
+    LINES['v3_pick' + c + '_a'] = [ZH[c] + '色，揀一架飛機啦', EN[c] + ', pick a plane'];
+    LINES['v3_pick' + c + '_b'] = [ZH[c] + '色，行邊架好？', EN[c] + ', which plane will it be?'];
   }
   ['第一名', '第二名', '第三名', '第四名'].forEach(function (z, n) { LINES['place' + (n + 1)] = [z, ['First place', 'Second place', 'Third place', 'Fourth place'][n]]; });
   return LINES;
@@ -516,13 +543,17 @@ var AC_LINES = (function () {
 // groups of lines that say the same thing in different ways; the game picks one and avoids the last one used
 var AC_POOLS = (function () {
   var P = {
-    six: ['again', 'v2_six_b', 'v2_six_c'], twoSixes: ['v2_twosix_a', 'v2_twosix_b'], penalty: ['penalty', 'v2_pen_b'],
-    takeoff: ['takeoff', 'v2_to_b', 'v2_to_c'], jump: ['jump', 'v2_jump_b', 'v2_jump_c'], fly: ['fly', 'v2_fly_b', 'v2_fly_c'],
-    knock: ['v2_knock_a', 'v2_knock_b', 'v2_knock_c'], flyknock: ['flyknock', 'v2_flyknock_b'], cpuHit: ['cpuKnockYou', 'v2_cpuhit_b', 'v2_cpuhit_c'],
-    bounce: ['bounce', 'v2_bounce_b'], lane: ['v2_lane_a', 'v2_lane_b'], overshoot: ['overshoot', 'v2_over_b'],
-    home: ['home', 'v2_home_b', 'v2_home_c'], lastPlane: ['lastPlane', 'v2_last_b'], danger: ['danger', 'v2_danger_b']
+    six: ['again', 'v2_six_b', 'v2_six_c', 'v3_six_d', 'v3_six_e'], twoSixes: ['v2_twosix_a', 'v2_twosix_b', 'v3_twosix_c'], penalty: ['penalty', 'v2_pen_b', 'v3_pen_c'],
+    takeoff1: ['takeoff', 'v2_to_b', 'v3_to_d', 'v3_to_e', 'v3_to1_a'], // the player's first plane out: no "another"
+    takeoff: ['takeoff', 'v2_to_b', 'v2_to_c', 'v3_to_d', 'v3_to_e'],
+    jump: ['jump', 'v2_jump_b', 'v2_jump_c', 'v3_jump_d', 'v3_jump_e'], fly: ['fly', 'v2_fly_b', 'v2_fly_c', 'v3_fly_d'],
+    knock: ['v2_knock_a', 'v2_knock_b', 'v2_knock_c', 'v3_knock_d', 'v3_knock_e'], revenge: ['v3_revenge_a', 'v3_revenge_b'],
+    flyknock: ['flyknock', 'v2_flyknock_b', 'v3_flyknock_c'], cpuHit: ['cpuKnockYou', 'v2_cpuhit_b', 'v2_cpuhit_c', 'v3_cpuhit_d'],
+    bounce: ['bounce', 'v2_bounce_b', 'v3_bounce_c'], lane: ['v2_lane_a', 'v2_lane_b', 'v3_lane_c'], overshoot: ['overshoot', 'v2_over_b', 'v3_over_c'],
+    home1: ['v3_home1_a', 'home', 'v2_home_b', 'v3_home_d'], // the player's first plane home: no "another"
+    home: ['home', 'v2_home_b', 'v2_home_c', 'v3_home_d', 'v3_home_e'], lastPlane: ['lastPlane', 'v2_last_b', 'v3_last_c'], danger: ['danger', 'v2_danger_b', 'v3_danger_c']
   };
-  for (var c = 0; c < 4; c++) P['turn' + c] = ['turn' + c, 'v2_turn' + c + '_b', 'v2_turn' + c + '_c'];
+  for (var c = 0; c < 4; c++) { P['turn' + c] = ['turn' + c, 'v2_turn' + c + '_b', 'v2_turn' + c + '_c']; P['pick' + c] = ['v3_pick' + c + '_a', 'v3_pick' + c + '_b']; }
   return P;
 })();
 if (typeof module !== 'undefined') module.exports = AC_LINES;
@@ -1217,7 +1248,7 @@ function gameRecord(st, log, logFrom, gl) {
     });
     window.__planeCounts = st.order.map(function (k) { var n = 0; layPlanes.querySelectorAll('[data-col="' + k + '"]').forEach(function (g) { n += +g.getAttribute('data-n'); }); return n; });
     renderPanels();
-    if (!hide) aiTick();
+    if (!hide) { aiTick(); armIdle(); }
   }
 
   // ---------- panels ----------
@@ -1311,12 +1342,12 @@ function gameRecord(st, log, logFrom, gl) {
   }
   // queue lines; clips play one after another, runs of lines with no clip are spoken as one sentence
   function say(keys) {
-    keys = keys.filter(function (k) { return LINES[k]; });
+    keys = keys.filter(function (k) { return k && (typeof k === 'object' ? k.t : LINES[k]); });
     if (!keys.length) return;
     voiceLangs().forEach(function (lang) {
       var li = lang === 'yue' ? 0 : 1, run = null;
       keys.forEach(function (id) {
-        var src = clipSrc(lang, id), text = LINES[id][li];
+        var named = typeof id === 'object', src = named ? null : clipSrc(lang, id), text = named ? id.t[lang] : LINES[id][li];
         if (src) { run = null; vq.push({ lang: lang, src: src, text: text }); }
         else if (run) run.text += (/[！。？!?.]$/.test(run.text) ? (lang === 'yue' ? '' : ' ') : (lang === 'yue' ? '，' : '. ')) + text;
         else { run = { lang: lang, src: null, text: text }; vq.push(run); }
@@ -1381,18 +1412,63 @@ function gameRecord(st, log, logFrom, gl) {
     if (Math.random() >= chance || st.moves - (lastAt[pool] == null ? -99 : lastAt[pool]) < gap) return [];
     lastAt[pool] = st.moves; return pick(pool);
   }
-  // whose turn: the glowing base and panel already show it, so a person's turn is named only every other turn
-  // (and always when forced); computer turns are never announced
+  // whose turn: the glowing base and panel already show it, so nobody is named when a turn starts.
+  // Only a short first-time hint here; the name comes from the idle reminder below. Computers are never announced.
   var turnsQuiet = 9;
-  function turnKeys(k, force) {
-    if (isAI(k)) return [];
-    if (!force && turnsQuiet < 1) { turnsQuiet++; return []; }
-    turnsQuiet = 0;
-    var keys = pick('turn' + k);
+  function turnKeys(k, atStart) {
+    if (isAI(k) || !atStart) return []; // the hint otherwise comes with the idle reminder, after the name
+    return firstHints(k);
+  }
+  function firstHints(k) {
+    var keys = [];
     var allHangar = st.planes[k].every(function (p) { return p === AC.HANGAR || p === AC.FINISH; });
     if (allHangar) keys = keys.concat(hint(st.rules.evenTakeoff ? 'evenHint' : 'sixHint', 3));
     else keys = keys.concat(hint('tapDice', 2));
     return keys;
+  }
+  var NAMED = {
+    roll: [['{n}，到你喇。', '{n}, you\'re up.'], ['輪到{n}喇。', 'Over to you, {n}.'], ['{n}，擲骰啦。', '{n}, give it a roll.'], ['{n}，你嚟。', 'Your go, {n}.']],
+    move: [['{n}，揀一架飛機啦。', '{n}, pick a plane.'], ['{n}，行邊架好？', '{n}, which plane will it be?']],
+    fin: [['{n}四架飛機全部到終點！', 'All of {n}\'s planes are home!'], ['{n}搞掂，全部返到屋企！', '{n} is done, every plane home!']]
+  };
+  var namedLast = {};
+  function typedName(k) { return ((st.names && st.names[k]) || '').trim(); }
+  function about(kind, k, colourKeys) {
+    var n = typedName(k);
+    if (!n) return colourKeys;
+    var opts = NAMED[kind], i = Math.floor(Math.random() * opts.length);
+    if (opts.length > 1 && namedLast[kind] === i) i = (i + 1) % opts.length;
+    namedLast[kind] = i;
+    var fill = function (t) { return t.replace('{n}', n); };
+    return [{ k: kind, t: { yue: fill(opts[i][0]), en: fill(opts[i][1]) } }];
+  }
+  // Turn reminder: quiet when a person's turn starts. If nobody touches the screen for about 15 seconds,
+  // say that player's name once in that turn. A tap starts the wait again. Computers are never reminded,
+  // and there is no reminder while a menu is open, the app is hidden, a move is playing or the voice is talking.
+  var IDLE_MS = window.AC_IDLE_MS || 15000, idleTimer = 0, remindedAt = -1;
+  function turnId() { return (st.rn || 0) + ':' + st.cur; }
+  function armIdle() {
+    clearTimeout(idleTimer);
+    if (!st || st.phase === 'over' || isAI(AC.current(st))) return;
+    var id = turnId(); if (remindedAt === id) return;
+    idleTimer = setTimeout(function check() {
+      if (!st || st.phase === 'over' || turnId() !== id || remindedAt === id || isAI(AC.current(st))) return;
+      if (busy || document.querySelector('dialog[open]') || vBusy || vq.length || document.hidden) { idleTimer = setTimeout(check, 3000); return; }
+      remindedAt = id;
+      var k = AC.current(st);
+      say(st.phase === 'move' ? about('move', k, pick('pick' + k)) : about('roll', k, pick('turn' + k)).concat(firstHints(k)));
+    }, IDLE_MS);
+  }
+  document.addEventListener('pointerdown', function () { if (st && st.phase !== 'over' && !isAI(AC.current(st))) armIdle(); }, true);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) armIdle(); });
+  // k knocks o: is it paying back o's last knock on k, not yet answered? (read from the game record, so undo is fine)
+  function paysBack(k, o) {
+    for (var x = glog.length - 1; x >= 0; x--) {
+      var e = glog[x]; if (e.t !== 'm' || !e.kn || !e.kn.length) continue;
+      if (e.k === o && e.kn.some(function (h) { return h[0] === k; })) return true;
+      if (e.k === k && e.kn.some(function (h) { return h[0] === o; })) return false;
+    }
+    return false;
   }
   function sixKeys(k) {
     if (isAI(k)) return [];
@@ -1528,12 +1604,16 @@ function gameRecord(st, log, logFrom, gl) {
       voiceAt.forEach(function (v) {
         if (v.seg !== n) return;
         var me = !isAI(k);
-        if (v.key === 'takeoff') { tone(660, 0.18, 'triangle', 0.06); if (me) say(sometimes('takeoff', 0.7, 0)); }
+        if (v.key === 'takeoff') {
+          tone(660, 0.18, 'triangle', 0.06);
+          var firstOut = !old.planes[k].some(function (q, j) { return j !== i && q >= AC.TAKEOFF && q < AC.FINISH; });
+          if (me) say(sometimes(firstOut ? 'takeoff1' : 'takeoff', 0.7, 0));
+        }
         else if (v.knock) {
           tone(160, 0.35, 'sawtooth', 0.06); v.knock.forEach(function (o) { flash(o[0], old.planes[o[0]][o[1]]); });
           var hitHuman = v.knock.some(function (o) { return !isAI(o[0]); });
           // a person knocking anyone, or a computer knocking a person, is worth a word; computer against computer is not
-          if (me) say(pick(v.key === 'flyknock' ? 'flyknock' : 'knock'));
+          if (me) say(pick(v.key === 'flyknock' ? 'flyknock' : v.knock.some(function (o) { return paysBack(k, o[0]); }) ? 'revenge' : 'knock'));
           else if (hitHuman) say(pick(v.key === 'flyknock' ? 'flyknock' : 'cpuHit'));
         }
         else if (v.key === 'jump') { if (me) say(sometimes('jump', 0.5, 2)); }
@@ -1567,7 +1647,8 @@ function gameRecord(st, log, logFrom, gl) {
       if (last && last.pos === AC.FINISH) {
         tone(990, 0.25, 'triangle', 0.06);
         var left = st.planes[k].filter(function (q) { return q !== AC.FINISH; }).length;
-        if (me && left > 0) keys = keys.concat(pick('home'), left === 1 ? pick('lastPlane') : []);
+        var firstHome = !old.planes[k].some(function (q) { return q === AC.FINISH; });
+        if (me && left > 0) keys = keys.concat(pick(firstHome ? 'home1' : 'home'), left === 1 ? pick('lastPlane') : []);
       } else if (me && np >= AC.HOME_START && np < AC.FINISH) {
         if (old.planes[k][i] < AC.HOME_START) keys = keys.concat(sometimes('lane', 0.6, 0));
         if (AC.FINISH - np <= 3) keys.push('v2_need' + (AC.FINISH - np));
@@ -1578,7 +1659,7 @@ function gameRecord(st, log, logFrom, gl) {
       lastMsg = '';
       if (st.places.length > before) {
         st.places.slice(before).forEach(function (c, j) {
-          if (j === 0 || st.phase !== 'over') { keys.push('fin' + c); keys.push('place' + (before + j + 1)); }
+          if (j === 0 || st.phase !== 'over') { keys = keys.concat(about('fin', c, ['fin' + c])); keys.push('place' + (before + j + 1)); }
         });
         toast((st.names[k] || ZH[k] + '色') + ' 第 ' + (before + 1) + ' 名！', (st.names[k] || EN[k]) + ' finishes #' + (before + 1));
       }
@@ -1617,7 +1698,7 @@ function gameRecord(st, log, logFrom, gl) {
     glog.length = Math.min(glog.length, st.logLen || 0);
     lastMsg = '已復原 <span class="en">Undone</span>';
     render(); saveGame();
-    say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st), true) : []));
+    say(['undone'].concat(st.phase === 'roll' ? turnKeys(AC.current(st)) : []));
   }
 
   // ---------- computer players ----------
@@ -1746,7 +1827,7 @@ function gameRecord(st, log, logFrom, gl) {
     hints = {};
     var intro = ['newGame'], lv = st.order.map(aiOf).filter(Boolean);
     if (lv.length) { intro.push('cpuJoin'); if (lv.indexOf('easy') >= 0) intro.push('cpuEasy'); if (lv.indexOf('hard') >= 0) intro.push('cpuHard'); }
-    poolLast = {}; recent = []; lastAt = {}; turnsQuiet = 9;
+    poolLast = {}; recent = []; lastAt = {}; turnsQuiet = 9; namedLast = {}; remindedAt = -1;
     say(intro.concat(turnKeys(AC.current(st), true)));
     render(); saveGame();
   }
@@ -1804,7 +1885,7 @@ function gameRecord(st, log, logFrom, gl) {
   $('mute').addEventListener('click', function () {
     unlockAudio();
     if (prefs.lang === 'off') { prefs.lang = 'yue'; prefs.mute = false; } else prefs.mute = !prefs.mute;
-    if (prefs.mute) stopVoice(); else { stopVoice(); say(['voiceOn'].concat(st && st.phase === 'roll' ? turnKeys(AC.current(st), true) : [])); }
+    if (prefs.mute) stopVoice(); else { stopVoice(); say(['voiceOn'].concat(st && st.phase === 'roll' ? turnKeys(AC.current(st)) : [])); }
     savePrefs(); renderPanels();
   });
   $('rulesBtn').addEventListener('click', function () { buildRules(); $('rules').showModal(); });
